@@ -1,0 +1,3526 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>밥상뒤엎기 3D</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Pretendard", sans-serif;
+      background: #ffffff;
+      overflow: hidden;
+      width: 100%;
+      height: 100vh;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    #ui-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .ui-panel {
+      position: absolute;
+      pointer-events: auto;
+      z-index: 100;
+    }
+
+    #menu-panel {
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #f5f5f5 0%, #ffffff 100%);
+      gap: 2rem;
+      padding: 2rem;
+    }
+
+    .menu-title {
+      font-size: 3rem;
+      font-weight: 700;
+      color: #000;
+      text-align: center;
+    }
+
+    .situation-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      width: 100%;
+      max-width: 800px;
+    }
+
+    .situation-card {
+      padding: 1.5rem;
+      background: white;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 200ms ease;
+      text-align: center;
+      user-select: none;
+    }
+
+    .situation-card:hover {
+      border-color: #0064FF;
+      box-shadow: 0 4px 12px rgba(0, 100, 255, 0.1);
+    }
+
+    .situation-card.selected {
+      border-color: #0064FF;
+      background: #f0f7ff;
+    }
+
+    .situation-emoji {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .situation-name {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #000;
+      margin-bottom: 0.25rem;
+    }
+
+    .situation-desc {
+      font-size: 0.75rem;
+      color: #666;
+    }
+
+    .btn {
+      padding: 0.75rem 1.5rem;
+      background: #0064FF;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 200ms ease;
+      font-family: inherit;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #0052cc;
+      box-shadow: 0 4px 12px rgba(0, 100, 255, 0.3);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #buildup-panel {
+      top: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 300px;
+      background: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 1.5rem;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .buildup-label {
+      font-size: 0.875rem;
+      opacity: 0.8;
+      margin-bottom: 0.5rem;
+    }
+
+    .buildup-gauge {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+
+    .buildup-gauge-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #FFA500, #FF0000);
+      width: 0%;
+      transition: width 100ms linear;
+    }
+
+    .buildup-percent {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .buildup-hint {
+      font-size: 0.75rem;
+      opacity: 0.6;
+      margin-top: 0.5rem;
+    }
+
+    #result-panel {
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #f5f5f5 0%, #ffffff 100%);
+      gap: 1.5rem;
+      padding: 2rem;
+    }
+
+    .result-grade {
+      font-size: 4rem;
+      font-weight: 700;
+      color: #0064FF;
+    }
+
+    .result-score {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .result-stats {
+      background: white;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 1.5rem;
+      max-width: 300px;
+      width: 100%;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+      font-size: 0.9rem;
+      color: #333;
+    }
+
+    .result-buttons {
+      display: flex;
+      gap: 1rem;
+    }
+
+    .vignette {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      box-shadow: inset 0 0 60px rgba(255, 0, 0, 0);
+      transition: box-shadow 100ms ease;
+      z-index: 50;
+    }
+
+    .vignette.danger {
+      box-shadow: inset 0 0 60px rgba(255, 0, 0, 0.4);
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -80px) scale(0.8);
+      }
+    }
+
+    .score-popup {
+      position: fixed;
+      pointer-events: none;
+      font-weight: 700;
+      font-size: 22px;
+      color: #FFD700;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+      z-index: 200;
+      animation: floatUp 2.2s ease-out forwards;
+    }
+    .score-popup.damage {
+      color: #ff4444;
+      font-size: 24px;
+    }
+    .score-popup.explosion {
+      color: #ff7a00;
+      font-size: 26px;
+      font-weight: 900;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 20px rgba(255, 140, 0, 0.85);
+      letter-spacing: 1px;
+      animation: explodePop 2.4s ease-out forwards;
+    }
+    @keyframes explodePop {
+      0%   { opacity: 0; transform: translate(-50%, 0) scale(0.3); }
+      15%  { opacity: 1; transform: translate(-50%, -10px) scale(1.4); }
+      30%  { transform: translate(-50%, -25px) scale(1.0); }
+      100% { opacity: 0; transform: translate(-50%, -100px) scale(0.85); }
+    }
+
+    /* ===== 베스트 스코어 뱃지 ===== */
+    .best-badge {
+      display: block;
+      margin-top: 0.4rem;
+      font-size: 0.7rem;
+      color: #0064FF;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .best-badge.empty {
+      color: #aaa;
+      font-weight: 500;
+    }
+
+    /* ===== 콤보 표시 ===== */
+    .combo-display {
+      position: fixed;
+      top: 30%;
+      right: 8%;
+      pointer-events: none;
+      text-align: right;
+      z-index: 150;
+      transform-origin: right center;
+      transition: opacity 250ms ease;
+      opacity: 0;
+    }
+    .combo-display.active {
+      opacity: 1;
+      animation: comboPop 350ms ease-out;
+    }
+    @keyframes comboPop {
+      0% { transform: scale(0.3); opacity: 0; }
+      40% { transform: scale(1.25); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .combo-count {
+      font-size: 3.2rem;
+      font-weight: 900;
+      color: #FFD700;
+      text-shadow: 0 0 12px rgba(255, 100, 0, 0.6), 2px 2px 4px rgba(0,0,0,0.6);
+      line-height: 1;
+    }
+    .combo-label {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #FF6B00;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
+      letter-spacing: 1px;
+    }
+    .combo-mult {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #ff4444;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
+      margin-top: 0.1rem;
+    }
+
+    /* 콤보 아이템 점수 (멀티플라이어 강조) */
+    .score-popup .mult {
+      color: #ff6b00;
+      font-size: 0.85em;
+      margin-left: 4px;
+    }
+
+    /* ===== 튜토리얼 모달 ===== */
+    .tutorial-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 500;
+      padding: 1rem;
+      pointer-events: auto;
+    }
+    .tutorial-modal {
+      background: white;
+      border-radius: 16px;
+      max-width: 440px;
+      width: 100%;
+      padding: 2rem;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+    .tutorial-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      text-align: center;
+    }
+    .tutorial-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.8rem;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .tutorial-step:last-of-type { border-bottom: none; }
+    .tutorial-step-icon {
+      font-size: 1.6rem;
+      flex-shrink: 0;
+      width: 2.2rem;
+      text-align: center;
+    }
+    .tutorial-step-text {
+      font-size: 0.9rem;
+      color: #333;
+      line-height: 1.5;
+    }
+    .tutorial-step-text strong { color: #0064FF; }
+    .tutorial-close {
+      width: 100%;
+      margin-top: 1.2rem;
+    }
+
+    /* ===== NPC 말풍선 (자극 메시지) ===== */
+    .npc-quip {
+      position: fixed;
+      background: white;
+      border: 2.5px solid #000;
+      border-radius: 20px;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #000;
+      box-shadow: 3px 4px 0 rgba(0,0,0,0.55);
+      z-index: 200;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      transform-origin: bottom center;
+      white-space: nowrap;
+      animation: quipPop 1.8s ease-out forwards;
+    }
+    .npc-quip::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 10px solid #000;
+    }
+    .npc-quip::before {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid white;
+      z-index: 1;
+    }
+    @keyframes quipPop {
+      0%   { transform: translate(-50%, -100%) scale(0); opacity: 0; }
+      15%  { transform: translate(-50%, -100%) scale(1.18); opacity: 1; }
+      28%  { transform: translate(-50%, -100%) scale(1); }
+      82%  { transform: translate(-50%, -100%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -110%) scale(0.85); opacity: 0; }
+    }
+
+    /* ===== 도전과제 토스트 ===== */
+    .achievement-toast {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      background: linear-gradient(135deg, #ffd700, #ff8c00);
+      color: #1a1a1a;
+      padding: 0.9rem 1.2rem;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(255, 140, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      max-width: 320px;
+      z-index: 400;
+      animation: achSlideIn 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: auto;
+    }
+    .achievement-toast.hide {
+      animation: achSlideOut 500ms ease-in forwards;
+    }
+    @keyframes achSlideIn {
+      0% { transform: translateX(120%); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes achSlideOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(120%); opacity: 0; }
+    }
+    .ach-emoji {
+      font-size: 2rem;
+      flex-shrink: 0;
+    }
+    .ach-text { line-height: 1.3; }
+    .ach-title {
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+    .ach-name {
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    .ach-desc {
+      font-size: 0.75rem;
+      opacity: 0.8;
+    }
+
+    /* ===== 결과 화면: 신기록 강조 + 콤보 통계 ===== */
+    .new-record {
+      display: inline-block;
+      background: linear-gradient(135deg, #ff4444, #ff8c00);
+      color: white;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-left: 0.5rem;
+      vertical-align: middle;
+      letter-spacing: 1px;
+      animation: pulseScale 1s ease-in-out infinite;
+    }
+    @keyframes pulseScale {
+      0%,100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    .help-link {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: white;
+      border: 1.5px solid #e0e0e0;
+      width: 2.4rem;
+      height: 2.4rem;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #0064FF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 200ms ease;
+    }
+    .help-link:hover {
+      border-color: #0064FF;
+      transform: scale(1.05);
+    }
+
+    @media (max-width: 768px) {
+      .menu-title {
+        font-size: 2rem;
+      }
+      .situation-cards {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .result-grade {
+        font-size: 3rem;
+      }
+      .combo-count { font-size: 2.4rem; }
+      .combo-label { font-size: 0.85rem; }
+      .combo-mult { font-size: 1.1rem; }
+      .achievement-toast {
+        max-width: calc(100% - 2rem);
+        right: 1rem;
+        left: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="ui-container">
+    <div class="vignette" id="vignette"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/cannon@0.6.2/build/cannon.min.js"></script>
+
+  <script>
+    window.addEventListener('load', () => {
+    if (typeof THREE === 'undefined' || typeof CANNON === 'undefined') {
+      document.body.innerHTML = '<div style="padding:2rem;font-family:system-ui">⚠️ 라이브러리 로드 실패. 인터넷 연결을 확인하세요.</div>';
+      return;
+    }
+
+    const GameState = {
+      scene: 'menu',
+      selectedSituation: null,
+      angerLevel: 0,
+      gameStartTime: null,
+      score: 0,
+      npcHitCount: 0,
+      maxDistance: 0,
+      shake: 0,
+      combo: 0,
+      maxCombo: 0,
+      lastComboTime: -10
+    };
+
+    // ===== 영구 저장 (localStorage) =====
+    const STORAGE_KEY = 'tableFlip3D_v1';
+    function loadStore() {
+      try {
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        s.bests = s.bests || {};
+        s.achievements = s.achievements || {};
+        s.played = s.played || {};
+        s.totalGames = s.totalGames || 0;
+        if (s.tutorialSeen === undefined) s.tutorialSeen = false;
+        return s;
+      } catch(e) {
+        return {bests:{}, achievements:{}, played:{}, totalGames:0, tutorialSeen:false};
+      }
+    }
+    function saveStore(s) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch(e) {}
+    }
+
+    // ===== 도전과제 정의 =====
+    const Achievements = {
+      first_flip:      {emoji:'🎉', name:'첫 뒤엎기',     desc:'첫 게임 완료',
+                        check: (s, store) => store.totalGames >= 1},
+      grade_a:         {emoji:'🥉', name:'A등급 달성',    desc:'A 이상 등급',
+                        check: s => ['A','A+','S','S+'].includes(s.grade)},
+      grade_s:         {emoji:'🥈', name:'S등급 달성',    desc:'S 이상 등급',
+                        check: s => ['S','S+'].includes(s.grade)},
+      grade_sp:        {emoji:'🥇', name:'전설의 분노',    desc:'S+ 등급 달성',
+                        check: s => s.grade === 'S+'},
+      no_npc:          {emoji:'🕊️', name:'평화주의자',    desc:'NPC 한 명도 안 다치고 클리어',
+                        check: s => s.npcHitCount === 0 && s.totalItems > 0},
+      combo_10:        {emoji:'🔥', name:'10콤보',        desc:'한 게임에서 10콤보',
+                        check: s => s.maxCombo >= 10},
+      combo_15:        {emoji:'💥', name:'15콤보',        desc:'한 게임에서 15콤보',
+                        check: s => s.maxCombo >= 15},
+      long_throw:      {emoji:'🚀', name:'멀리던지기',     desc:'5미터 이상 던지기',
+                        check: s => s.maxDistance >= 5},
+      damage_3m:       {emoji:'💸', name:'손해배상왕',     desc:'손해배상 300만원 이상',
+                        check: s => (s.npcDamageTotal || 0) >= 3000000},
+      all_situations:  {emoji:'🌟', name:'완전정복',       desc:'4가지 상황 모두 플레이',
+                        check: (s, store) => Object.keys(store.played).length >= 4}
+    };
+
+    function evaluateAchievements(snapshot, store) {
+      const newly = [];
+      Object.entries(Achievements).forEach(([id, ach]) => {
+        if (!store.achievements[id] && ach.check(snapshot, store)) {
+          store.achievements[id] = Date.now();
+          newly.push({id, ...ach});
+        }
+      });
+      return newly;
+    }
+
+    function showAchievementToasts(list) {
+      list.forEach((ach, i) => {
+        setTimeout(() => {
+          const el = document.createElement('div');
+          el.className = 'achievement-toast';
+          el.innerHTML = `<div class="ach-emoji">${ach.emoji}</div><div class="ach-text"><div class="ach-title">도전과제 달성!</div><div class="ach-name">${ach.name}</div><div class="ach-desc">${ach.desc}</div></div>`;
+          document.getElementById('ui-container').appendChild(el);
+          playTone(880, 0.12, 'sine', 0.1);
+          setTimeout(() => playTone(1320, 0.18, 'sine', 0.08), 100);
+          setTimeout(() => el.classList.add('hide'), 3200);
+          setTimeout(() => el.remove(), 3800);
+        }, i * 600);
+      });
+    }
+
+    // ===== 콤보 시스템 =====
+    const COMBO_WINDOW = 0.7;  // fallTime 기준 0.7초 내 연속이면 콤보
+    function comboMultiplier(combo) {
+      // 1~2콤보: 1.0배, 3콤보부터 +0.25x씩 (최대 5.0배)
+      return Math.min(5.0, 1.0 + Math.max(0, combo - 2) * 0.25);
+    }
+
+    function ensureComboDisplay() {
+      let el = document.getElementById('combo-display');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'combo-display';
+        el.className = 'combo-display';
+        el.innerHTML = '<div class="combo-count">0</div><div class="combo-label">COMBO</div><div class="combo-mult"></div>';
+        document.getElementById('ui-container').appendChild(el);
+      }
+      return el;
+    }
+
+    function showCombo(combo, mult) {
+      const el = ensureComboDisplay();
+      if (combo >= 2) {
+        el.querySelector('.combo-count').textContent = combo;
+        el.querySelector('.combo-mult').textContent = '×' + mult.toFixed(2);
+        el.classList.remove('active');
+        void el.offsetWidth;
+        el.classList.add('active');
+        // 더 높은 콤보일수록 더 높은 음
+        const pitch = 600 + Math.min(15, combo) * 80;
+        playTone(pitch, 0.06, 'square', 0.05);
+      } else {
+        el.classList.remove('active');
+      }
+    }
+
+    function hideCombo() {
+      const el = document.getElementById('combo-display');
+      if (el) el.classList.remove('active');
+    }
+
+    function finalizeScoresAndCombos() {
+      // fallTime 누락분 보정
+      let lastFt = 0.3;
+      gameObjects.items.forEach(obj => {
+        if (obj.fallTime !== undefined) lastFt = Math.max(lastFt, obj.fallTime);
+      });
+      let extraT = lastFt + 0.05;
+      gameObjects.items.forEach(obj => {
+        if (!obj.scoreDisplayed) {
+          obj.scoreDisplayed = true;
+          obj._distAtFall = obj.mesh.position.distanceTo(gameObjects.table.position);
+        }
+        if (obj.fallTime === undefined) {
+          obj.fallTime = Math.min(finalePhaseDur[0] - 0.1, extraT);
+          extraT += 0.1;
+        }
+      });
+
+      // fallTime 순으로 정렬 → 콤보 + 멀티플라이어 적용
+      GameState.combo = 0;
+      GameState.maxCombo = 0;
+      GameState.lastComboTime = -10;
+      GameState.score = 0;
+      const sorted = [...gameObjects.items].sort((a,b) => (a.fallTime||0) - (b.fallTime||0));
+      sorted.forEach(obj => {
+        const dist = obj._distAtFall != null ? obj._distAtFall : obj.mesh.position.distanceTo(gameObjects.table.position);
+        const info = getItemInfo(obj.type);
+        const base = info.price + Math.floor(info.price * dist * 0.18);
+        const ft = obj.fallTime || 0;
+        if (ft - GameState.lastComboTime <= COMBO_WINDOW) {
+          GameState.combo++;
+        } else {
+          GameState.combo = 1;
+        }
+        GameState.lastComboTime = ft;
+        if (GameState.combo > GameState.maxCombo) GameState.maxCombo = GameState.combo;
+        const mult = comboMultiplier(GameState.combo);
+        obj.combo = GameState.combo;
+        obj.multiplier = mult;
+        obj.itemScore = Math.floor(base * mult);
+        GameState.score += obj.itemScore;
+      });
+      // Phase 6 시각용 리셋
+      GameState.combo = 0;
+      GameState.lastComboTime = -10;
+    }
+
+    // 물건별 가격(원) + 다치게 했을 때 손해배상비
+    const ItemPrices = {
+      bowl_rice:   {price:    8000, damage:    50000},
+      bowl_soup:   {price:   12000, damage:    80000},
+      cup:         {price:    5000, damage:    30000},
+      mug:         {price:    8000, damage:    50000},
+      glass:       {price:   45000, damage:   150000},
+      plate:       {price:   15000, damage:    80000},
+      chopsticks:  {price:    3000, damage:    15000},
+      spoon:       {price:    4000, damage:    20000},
+      teapot:      {price:   80000, damage:   400000},
+      bottle:      {price:   25000, damage:   120000},
+      soy_bottle:  {price:    8000, damage:    40000},
+      cake:        {price:  120000, damage:   300000},
+      vase:        {price:  180000, damage:   700000},
+      napkin:      {price:    2000, damage:     8000},
+      pickles:     {price:    2000, damage:     8000},
+      pen:         {price:    5000, damage:    15000},
+      paper:       {price:    8000, damage:    25000},
+      laptop:      {price: 2000000, damage:  3500000},
+      phone:       {price: 1200000, damage:  2000000},
+      monitor:     {price:  600000, damage:  2500000},
+      tumbler:     {price:   25000, damage:    80000},
+      glasses:     {price:  300000, damage:   400000},
+      sticky_notes:{price:    3000, damage:     8000},
+      folder:      {price:   12000, damage:    30000}
+    };
+    function getItemInfo(type) {
+      return ItemPrices[type] || {price: 5000, damage: 30000};
+    }
+
+    // ===== 폭발 아이템 (강한 충돌 시 화려한 폭발 + 보너스 점수) =====
+    const ExplosiveItems = {
+      monitor: {color: 0x88ccff, intensity: 2.0, bonus: 500000, name: '모니터'},
+      laptop:  {color: 0x88aaff, intensity: 1.8, bonus: 400000, name: '노트북'},
+      cake:    {color: 0xffeebb, intensity: 1.5, bonus: 200000, name: '케이크'},
+      vase:    {color: 0xff99cc, intensity: 1.5, bonus: 150000, name: '꽃병'},
+      teapot:  {color: 0x355544, intensity: 1.3, bonus: 100000, name: '주전자'},
+      bottle:  {color: 0x8aff88, intensity: 1.2, bonus: 80000,  name: '병'},
+      glass:   {color: 0xddeeff, intensity: 1.1, bonus: 50000,  name: '와인잔'}
+    };
+
+    // 가벼운 아이템(안경/펜 등)이 임펄스로 비정상 가속되는 것 방지
+    function clampVelocity(body, maxV) {
+      const v = body.velocity;
+      const sp = Math.sqrt(v.x*v.x + v.y*v.y + v.z*v.z);
+      if (sp > maxV) {
+        const k = maxV / sp;
+        v.x *= k; v.y *= k; v.z *= k;
+      }
+    }
+
+    // ===== 포트나이트 카툰풍 (셀 셰이딩) =====
+    function makeToonGradientMap(steps = 4) {
+      const data = new Uint8Array(steps);
+      for (let i = 0; i < steps; i++) data[i] = Math.floor((i / (steps - 1)) * 255);
+      const tex = new THREE.DataTexture(data, steps, 1, THREE.RedFormat);
+      tex.needsUpdate = true;
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    }
+    const TOON_GRADIENT = makeToonGradientMap(4);
+
+    // MeshStandardMaterial 호환 인터페이스로 toon 머티리얼 생성 (roughness/metalness는 무시)
+    function Toon(opts = {}) {
+      const params = {gradientMap: TOON_GRADIENT};
+      if (opts.color !== undefined) params.color = opts.color;
+      if (opts.transparent !== undefined) params.transparent = opts.transparent;
+      if (opts.opacity !== undefined) params.opacity = opts.opacity;
+      if (opts.side !== undefined) params.side = opts.side;
+      if (opts.map !== undefined) params.map = opts.map;
+      return new THREE.MeshToonMaterial(params);
+    }
+
+    // BackSide-invert 외곽선: 메시를 살짝 키운 검은 BackSide 메시를 자식으로 추가
+    const OUTLINE_MAT = new THREE.MeshBasicMaterial({color: 0x000000, side: THREE.BackSide});
+    function addOutline(group, scale = 1.06) {
+      const meshes = [];
+      group.traverse(c => {
+        if (c.isMesh && !c.userData.isOutline && !c.userData.skipOutline) meshes.push(c);
+      });
+      meshes.forEach(c => {
+        const o = new THREE.Mesh(c.geometry, OUTLINE_MAT);
+        o.scale.setScalar(scale);
+        o.userData.isOutline = true;
+        c.add(o);
+      });
+    }
+
+    const Situations = {
+      dinner: {
+        name: '저녁 식사',
+        emoji: '🍽️',
+        desc: '가족과의 식탁',
+        bgColor: new THREE.Color(0xfdf6e3),
+        ambientIntensity: 0.6,
+        directionalIntensity: 0.8,
+        tableColor: 0x8b3a1a,
+        wallColor: 0xeed5a8,
+        floorColor: 0x6b4423,
+        roundTable: true,
+        shoji: true,
+        pendantLamp: true,
+        scroll: true,
+        quips: ['왜 안 먹어?', '공부는 잘 돼?', '인사 좀 해라', '편식하면 못써', '키 더 커야지', '아빠한테 한 말씀 드려', '학원은 갔다 왔니?'],
+        npcs: 3,
+        npcDetails: [
+          {hairColor: 0xff8c00, longHair: true, shirtColor: 0x2255aa, pantsColor: 0x331a00},
+          {hairColor: 0x6b3410, longHair: true, shirtColor: 0xf4a8a8, pantsColor: 0x551515},
+          {hatColor: 0x3366cc, hairColor: 0xc04020, shirtColor: 0xeed840, pantsColor: 0x553300, isChild: true,
+           walkPath: [[-1.0, -5.2], [1.0, -5.2]], walkSpeed: 0.55}
+        ],
+        items: [
+          // 둥근 식탁 (radius 1.35, world center (0, -1)) — 모든 item dist²=x²+(z+1)² < 1.0² 안전 마진
+          // 가운데 차주전자
+          {type: 'teapot', pos: [0, 1.0, -1.0], color: 0x355544},
+          // 플레이어 자리 (앞쪽, 카메라 쪽)
+          {type: 'bowl_rice',  pos: [0,    0.92, -0.45]},
+          {type: 'cup',        pos: [0.45, 0.94, -0.45], color: 0x4a90c8},
+          {type: 'chopsticks', pos: [-0.35, 0.88, -0.4]},
+          // 좌측 NPC 자리
+          {type: 'bowl_rice',  pos: [-0.7, 0.92, -1.4]},
+          {type: 'cup',        pos: [-0.95, 0.94, -1.1], color: 0x4a90c8},
+          {type: 'chopsticks', pos: [-0.55, 0.88, -1.05]},
+          // 우측 NPC 자리
+          {type: 'bowl_soup', pos: [0.7, 0.92, -1.4]},
+          {type: 'cup',       pos: [0.95, 0.94, -1.1], color: 0x4a90c8},
+          // 위쪽 NPC 자리
+          {type: 'bowl_rice', pos: [0, 0.92, -1.85]},
+          // 옆 가구 (책상 밖, 의도)
+          {type: 'bottle',     pos: [-2.5, 0.3, -1.5], color: 0x556b2f},
+          {type: 'bottle',     pos: [ 2.5, 0.3, -1.5], color: 0x556b2f},
+          {type: 'soy_bottle', pos: [-3.2, 0.3, -0.5]},
+          {type: 'soy_bottle', pos: [ 3.2, 0.3, -0.5]},
+          {type: 'vase',       pos: [0, 0.5, -3.2], color: 0xc8e0f5}
+        ]
+      },
+      wedding: {
+        name: '결혼식',
+        emoji: '💍',
+        desc: '피로연장',
+        bgColor: new THREE.Color(0xf5ebe0),       // 따뜻한 베이지 배경 (흰색-크림 톤다운)
+        ambientIntensity: 0.5,                    // 너무 밝음 해소: 0.7 → 0.5
+        directionalIntensity: 0.85,                // 1 → 0.85
+        tableColor: 0x7a1f2a,                     // 와인 레드 책상보 (피로연 분위기, 흰 plate와 강한 대조)
+        wallColor: 0xead5a8,                      // 살짝 어두운 베이지
+        floorColor: 0x8a6a3f,                     // 진한 우드 마루
+        roundTable: true,
+        chandelier: true,
+        flowerGarland: true,
+        carpet: true,
+        quips: ['축의금은 얼마 냈어?', '결혼은 언제 해?', '쟤 좀 봐~', '한 잔 더!', '신부 너무 예쁘다', '연봉이 얼만데?', '집은 자가야?'],
+        npcs: 6,
+        npcDetails: [
+          {hairColor: 0x000000, shirtColor: 0x111111, pantsColor: 0x111111},
+          {hairColor: 0xeeeeee, longHair: true, shirtColor: 0xffffff, pantsColor: 0xeeeeee},
+          {hairColor: 0x222222, shirtColor: 0x223366, pantsColor: 0x111111},
+          {hairColor: 0x6b3410, longHair: true, shirtColor: 0xb05a8a, pantsColor: 0x331122},
+          {hairColor: 0x000000, shirtColor: 0x444444, pantsColor: 0x222222},
+          {hairColor: 0xc97a40, longHair: true, shirtColor: 0xa8d8ff, pantsColor: 0x222244,
+           walkPath: [[2.5, -5.5], [-2.5, -5.5]], walkSpeed: 0.65}
+        ],
+        items: [
+          // 둥근 식탁 (radius 1.35, world center (0, -1)) — 모두 dist²=x²+(z+1)² < 1.0²
+          // 가운데 케이크
+          {type: 'cake', pos: [0, 0.95, -1.0]},
+          // 와인잔 + 샴페인잔
+          {type: 'glass', pos: [-1.0, 1.0, -1.0], color: 0x882233},
+          {type: 'glass', pos: [ 1.0, 1.0, -1.0], color: 0x882233},
+          {type: 'glass', pos: [-0.5, 1.0, -0.5], color: 0xffeebb},
+          {type: 'glass', pos: [ 0.5, 1.0, -0.5], color: 0xffeebb},
+          // 접시들 (한식기 기본)
+          {type: 'plate',  pos: [-0.7, 0.85, -1.4], color: 0xffffff},
+          {type: 'plate',  pos: [ 0.7, 0.85, -1.4], color: 0xffffff},
+          {type: 'plate',  pos: [0, 0.85, -1.85], color: 0xffffff},
+          // 냅킨
+          {type: 'napkin', pos: [-0.3, 0.83, -0.45], color: 0xf5e0e8},
+          {type: 'napkin', pos: [ 0.3, 0.83, -0.45], color: 0xf5e0e8},
+          // 옆/멀리 (책상 밖, 의도)
+          {type: 'cake',   pos: [0, 0.5, -3.5]},
+          {type: 'bottle', pos: [-2.8, 0.3, -1.3], color: 0xeeddc0},
+          {type: 'bottle', pos: [ 2.8, 0.3, -1.3], color: 0xeeddc0},
+          {type: 'vase',   pos: [-3, 0.4, -2.5]},
+          {type: 'vase',   pos: [ 3, 0.4, -2.5]},
+          {type: 'bottle', pos: [-3.5, 0.3, 0], color: 0xffd700},
+          {type: 'bottle', pos: [ 3.5, 0.3, 0], color: 0xffd700}
+        ]
+      },
+      office: {
+        name: '사무실 회의',
+        emoji: '🏢',
+        desc: '회의실',
+        bgColor: new THREE.Color(0xe8e8e8),
+        ambientIntensity: 0.55,
+        directionalIntensity: 0.8,
+        tableColor: 0x2a2a2a,
+        wallColor: 0xb0b0b0,
+        floorColor: 0x4a4a4a,
+        desk: true,
+        whiteboard: true,
+        ceilingLight: true,
+        plants: true,
+        quips: ['보고서 어디까지?', 'KPI 검토했어요?', '야근 또 하시나요?', '다음주 발표 준비됐어요?', '이번 분기 실적 봤죠?', '내일 8시 회의입니다', '이거 다시 해주세요'],
+        npcs: 4,
+        npcDetails: [
+          {hairColor: 0x000000, shirtColor: 0xffffff, pantsColor: 0x222244},
+          {hairColor: 0x222222, shirtColor: 0xe8e8e8, pantsColor: 0x111133},
+          {hairColor: 0x4a2810, longHair: true, shirtColor: 0xeeccdd, pantsColor: 0x222222},
+          {hairColor: 0x111111, bald: true, shirtColor: 0xddeeff, pantsColor: 0x222244,
+           walkPath: [[-3.6, -3.8], [-3.6, -4.8]], walkSpeed: 0.4}
+        ],
+        items: [
+          // 책상 위 (윗면 y≈0.78, 책상 z 범위 -1.75 ~ -0.25 안쪽)
+          {type: 'laptop',       pos: [-0.55, 0.86, -0.70]},
+          {type: 'tumbler',      pos: [-1.05, 0.88, -1.05], color: 0xc0c8d0},
+          {type: 'tumbler',      pos: [ 1.00, 0.88, -1.30], color: 0x202020},
+          {type: 'glasses',      pos: [-0.85, 0.82, -0.50]},
+          {type: 'glasses',      pos: [ 0.45, 0.82, -0.45], color: 0x553311},
+          {type: 'sticky_notes', pos: [ 0.78, 0.86, -0.60], color: 0xffe680},
+          {type: 'folder',       pos: [-0.20, 0.84, -1.40], color: 0x2c3e50},
+          {type: 'folder',       pos: [ 0.65, 0.84, -1.05], color: 0x9c2222},
+          {type: 'mug',          pos: [ 0.95, 0.88, -0.50], color: 0x336699},
+          {type: 'pen',          pos: [-0.40, 0.82, -1.55], color: 0x222222},
+          {type: 'pen',          pos: [-0.05, 0.82, -1.50], color: 0x4488ff},
+          {type: 'phone',        pos: [ 0.05, 0.84, -0.45]},
+          // 책상 뒤편 가구 (모니터 + 머그) — NPC와 충분히 떨어진 위치
+          {type: 'monitor', pos: [-2.0, 0.7, -2.5]},
+          {type: 'monitor', pos: [ 2.0, 0.7, -2.5]},
+          {type: 'mug',     pos: [-2.5, 0.3, -1.0], color: 0x4682b4},
+          {type: 'mug',     pos: [ 2.5, 0.3, -1.0], color: 0x4682b4},
+          {type: 'folder',  pos: [ 0,   0.4, -2.6], color: 0x666666}
+        ]
+      },
+      ramen: {
+        name: '라멘 가게',
+        emoji: '🍜',
+        desc: '분위기 있는 식당',
+        bgColor: new THREE.Color(0xffe4b5),
+        ambientIntensity: 0.6,
+        directionalIntensity: 0.8,
+        tableColor: 0xa0522d,
+        wallColor: 0xa52a2a,
+        floorColor: 0x3b2820,
+        counter: true,
+        noren: true,
+        lanterns: true,
+        menuBoard: true,
+        quips: ['후루룩~', '면발 끝내준다', '국물 진하다!', '한 그릇 더 시킬까?', '여기 마늘 추가요', '이 집은 진짜 맛집', '면이 좀 불었네'],
+        npcs: 2,
+        npcDetails: [
+          {hatColor: 0xffffff, hairColor: 0x111111, shirtColor: 0xffffff, pantsColor: 0x222222,
+           walkPath: [[-0.7, -4.8], [0.7, -4.8]], walkSpeed: 0.5},
+          {hairColor: 0x222222, shirtColor: 0x336699, pantsColor: 0x442200}
+        ],
+        items: [
+          // 라멘 카운터 (BoxGeometry 2.5×0.8×1.5, world center (0, -1)) — z 범위 -1.75 ~ -0.25
+          {type: 'bowl_soup',  pos: [0, 0.92, -1.0]},
+          {type: 'cup',        pos: [-0.95, 0.94, -1.4], color: 0x4a90c8},
+          {type: 'cup',        pos: [ 0.95, 0.94, -1.4], color: 0x4a90c8},
+          {type: 'pickles',    pos: [-0.55, 0.85, -0.5]},
+          {type: 'pickles',    pos: [ 0.55, 0.85, -0.5]},
+          {type: 'soy_bottle', pos: [ 0.7, 0.92, -0.7]},
+          {type: 'chopsticks', pos: [ 0, 0.88, -0.5]},
+          // 옆 가구 (책상 밖)
+          {type: 'teapot', pos: [-2.3, 0.4, -1.7], color: 0x444444},
+          {type: 'bottle', pos: [2.3, 0.3, -1.7], color: 0x008000},
+          {type: 'soy_bottle', pos: [-3, 0.3, -0.5]},
+          {type: 'cup', pos: [3, 0.3, -0.5], color: 0x4a90c8}
+        ]
+      }
+    };
+
+    const canvas = document.createElement('canvas');
+    document.getElementById('canvas-container').appendChild(canvas);
+
+    const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 1.2, 2.5);
+
+    let scene = new THREE.Scene();
+
+    const world = new CANNON.World();
+    world.gravity.set(0, -9.82, 0);
+    world.defaultContactMaterial.friction = 0.7;
+    world.defaultContactMaterial.restitution = 0.25;
+
+    let gameObjects = {table: null, items: [], itemBodies: [], npcs: [], npcBodies: []};
+    let tableBody = null;
+
+    function buildItemMesh(type, color) {
+      const g = new THREE.Group();
+      const M = (c, r=0.6, m=0.05) => Toon({color: c, roughness: r, metalness: m});
+      let shape, mass = 1;
+
+      switch(type) {
+        case 'bowl_rice': {
+          const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.13, 18), M(color || 0xffffff, 0.35));
+          g.add(outer);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.012, 8, 24), M(0xb83020, 0.4));
+          rim.position.y = 0.065;
+          rim.rotation.x = Math.PI / 2;
+          g.add(rim);
+          const rice = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 10, 0, Math.PI*2, 0, Math.PI/2), M(0xfff8dc, 0.95));
+          rice.position.y = 0.05;
+          g.add(rice);
+          // mesh 두께(0.13)와 일치하는 얕은 box collision (Cannon.js 0.6.2 cylinder 불안정)
+          shape = new CANNON.Box(new CANNON.Vec3(0.18, 0.065, 0.18));
+          mass = 0.8;
+          break;
+        }
+        case 'bowl_soup': {
+          g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.13, 18), M(0x222222, 0.4, 0.2)));
+          const soup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.02, 18), M(0xc97540, 0.7));
+          soup.position.y = 0.055;
+          g.add(soup);
+          shape = new CANNON.Box(new CANNON.Vec3(0.2, 0.065, 0.2));
+          mass = 0.9;
+          break;
+        }
+        case 'cup': {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.058, 0.13, 14), M(color || 0x4a90c8, 0.45));
+          g.add(body);
+          const inside = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.05, 0.005, 14), M(0x222222, 0.5));
+          inside.position.y = 0.065;
+          g.add(inside);
+          shape = new CANNON.Cylinder(0.07, 0.058, 0.13, 12);
+          mass = 0.4;
+          break;
+        }
+        case 'mug': {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 16), M(color || 0xcc0000, 0.5));
+          g.add(body);
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 8, 14, Math.PI), M(color || 0xcc0000, 0.5));
+          handle.position.set(0.09, 0, 0);
+          handle.rotation.y = Math.PI / 2;
+          g.add(handle);
+          shape = new CANNON.Cylinder(0.09, 0.09, 0.16, 12);
+          mass = 0.7;
+          break;
+        }
+        case 'glass': {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.05, 0.18, 14), M(0xeeeeff, 0.2, 0.4));
+          cup.position.y = 0.12;
+          g.add(cup);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8), M(0xeeeeff, 0.2, 0.4));
+          stem.position.y = 0.0;
+          g.add(stem);
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 14), M(0xeeeeff, 0.2, 0.4));
+          base.position.y = -0.07;
+          g.add(base);
+          // 와인 (옵션)
+          if (color) {
+            const wine = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.045, 0.12, 14), M(color, 0.3, 0.1));
+            wine.position.y = 0.115;
+            g.add(wine);
+          }
+          shape = new CANNON.Sphere(0.1);
+          mass = 0.5;
+          break;
+        }
+        case 'plate': {
+          const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.025, 24), M(color || 0xffffff, 0.4));
+          g.add(dish);
+          const inset = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.008, 18), M(0xeeeeee, 0.4));
+          inset.position.y = 0.012;
+          g.add(inset);
+          shape = new CANNON.Cylinder(0.22, 0.22, 0.025, 16);
+          mass = 0.6;
+          break;
+        }
+        case 'spoon': {
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.18), M(0xc0c0c0, 0.3, 0.7));
+          g.add(handle);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI*2, 0, Math.PI/2), M(0xc0c0c0, 0.3, 0.7));
+          head.position.set(0, 0.005, -0.11);
+          head.rotation.x = -Math.PI / 2;
+          head.scale.set(1, 0.4, 1.2);
+          g.add(head);
+          shape = new CANNON.Box(new CANNON.Vec3(0.05, 0.02, 0.11));
+          mass = 0.15;
+          break;
+        }
+        case 'chopsticks': {
+          const m = M(0xc28a4d, 0.85);
+          const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.24, 8), m);
+          c1.position.x = -0.018;
+          c1.rotation.x = Math.PI / 2;
+          g.add(c1);
+          const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.24, 8), m);
+          c2.position.x = 0.018;
+          c2.rotation.x = Math.PI / 2;
+          g.add(c2);
+          shape = new CANNON.Box(new CANNON.Vec3(0.04, 0.012, 0.12));
+          mass = 0.1;
+          break;
+        }
+        case 'teapot': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 14), M(color || 0x355544, 0.4, 0.2));
+          body.scale.set(1, 0.9, 1);
+          g.add(body);
+          const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.04, 14), M(color || 0x355544, 0.4));
+          lid.position.y = 0.16;
+          g.add(lid);
+          const knob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), M(0x222222));
+          knob.position.y = 0.19;
+          g.add(knob);
+          const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.13, 10), M(color || 0x355544, 0.4));
+          spout.position.set(0.16, 0.04, 0);
+          spout.rotation.z = -Math.PI / 3;
+          g.add(spout);
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 8, 14, Math.PI), M(color || 0x355544, 0.4));
+          handle.position.set(-0.16, 0.02, 0);
+          handle.rotation.y = -Math.PI / 2;
+          g.add(handle);
+          shape = new CANNON.Sphere(0.18);
+          mass = 1.5;
+          break;
+        }
+        case 'bottle': {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.32, 14), M(color || 0x5a8a30, 0.4, 0.25));
+          body.position.y = 0;
+          g.add(body);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 0.1, 12), M(color || 0x5a8a30, 0.4, 0.25));
+          neck.position.y = 0.21;
+          g.add(neck);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.04, 12), M(0xddd5b8, 0.6));
+          cap.position.y = 0.28;
+          g.add(cap);
+          shape = new CANNON.Cylinder(0.06, 0.07, 0.4, 12);
+          mass = 1.0;
+          break;
+        }
+        case 'soy_bottle': {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.07), M(0x331100, 0.5));
+          g.add(body);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.04), M(0xff3333));
+          cap.position.y = 0.11;
+          g.add(cap);
+          shape = new CANNON.Box(new CANNON.Vec3(0.05, 0.09, 0.035));
+          mass = 0.5;
+          break;
+        }
+        case 'cake': {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.18, 24), M(0xfff5e0, 0.6));
+          g.add(base);
+          const cream = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.04, 24), M(0xffffff, 0.5));
+          cream.position.y = 0.1;
+          g.add(cream);
+          const berry = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), M(0xc02020, 0.5));
+          berry.position.y = 0.16;
+          g.add(berry);
+          shape = new CANNON.Cylinder(0.22, 0.22, 0.2, 12);
+          mass = 1.5;
+          break;
+        }
+        case 'vase': {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.32, 16), M(color || 0xc8e0f5, 0.3, 0.4));
+          g.add(body);
+          // 꽃잎 5개
+          for (let i = 0; i < 6; i++) {
+            const petal = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), M(0xff5599, 0.7));
+            const a = (i / 6) * Math.PI * 2;
+            petal.position.set(Math.cos(a) * 0.06, 0.22, Math.sin(a) * 0.06);
+            g.add(petal);
+          }
+          const center = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), M(0xffd060, 0.7));
+          center.position.y = 0.24;
+          g.add(center);
+          shape = new CANNON.Cylinder(0.08, 0.12, 0.32, 12);
+          mass = 1.2;
+          break;
+        }
+        case 'napkin': {
+          const fabric = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.012, 0.18), M(color || 0xf5e0e8, 0.95));
+          g.add(fabric);
+          shape = new CANNON.Box(new CANNON.Vec3(0.09, 0.008, 0.09));
+          mass = 0.1;
+          break;
+        }
+        case 'pickles': {
+          // 세 개의 단무지 조각
+          for (let i = 0; i < 3; i++) {
+            const slice = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.018, 14), M(0xf0d068, 0.5));
+            slice.position.set((i - 1) * 0.04, 0.01 * i, 0);
+            slice.rotation.x = Math.PI / 2;
+            g.add(slice);
+          }
+          shape = new CANNON.Box(new CANNON.Vec3(0.07, 0.04, 0.05));
+          mass = 0.2;
+          break;
+        }
+        case 'pen': {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 10), M(color || 0x222222, 0.4));
+          body.rotation.x = Math.PI / 2;
+          g.add(body);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.025, 8), M(0xc0c0c0, 0.3, 0.7));
+          tip.position.z = -0.09;
+          tip.rotation.x = -Math.PI / 2;
+          g.add(tip);
+          shape = new CANNON.Box(new CANNON.Vec3(0.012, 0.012, 0.08));
+          mass = 0.05;
+          break;
+        }
+        case 'paper': {
+          const stack = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, 0.18), M(0xffffff, 0.85));
+          g.add(stack);
+          // 글자 (얇은 검정 박스 줄)
+          for (let i = 0; i < 4; i++) {
+            const line = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.001, 0.005), M(0x222222));
+            line.position.set(0, 0.012, -0.05 + i * 0.025);
+            g.add(line);
+          }
+          shape = new CANNON.Box(new CANNON.Vec3(0.125, 0.01, 0.09));
+          mass = 0.15;
+          break;
+        }
+        case 'laptop': {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.025, 0.28), M(0x444444, 0.5, 0.5));
+          g.add(base);
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.26, 0.02), M(0x222222, 0.3, 0.5));
+          screen.position.set(0, 0.13, -0.13);
+          screen.rotation.x = -0.15;
+          g.add(screen);
+          const display = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.005), M(0x88aaff, 0.2, 0.6));
+          display.position.set(0, 0.13, -0.119);
+          display.rotation.x = -0.15;
+          g.add(display);
+          shape = new CANNON.Box(new CANNON.Vec3(0.2, 0.07, 0.14));
+          mass = 1.8;
+          break;
+        }
+        case 'phone': {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.012), M(0x222222, 0.3, 0.6));
+          g.add(body);
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.005), M(0x4488ff, 0.2, 0.5));
+          screen.position.z = 0.008;
+          g.add(screen);
+          shape = new CANNON.Box(new CANNON.Vec3(0.04, 0.08, 0.008));
+          mass = 0.3;
+          break;
+        }
+        case 'monitor': {
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.04), M(0x222222, 0.3, 0.5));
+          g.add(screen);
+          const display = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.36, 0.005), M(0x336699, 0.3));
+          display.position.z = 0.022;
+          g.add(display);
+          const stand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.15, 0.05), M(0x222222));
+          stand.position.y = -0.27;
+          g.add(stand);
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.025, 16), M(0x222222));
+          base.position.y = -0.36;
+          g.add(base);
+          shape = new CANNON.Box(new CANNON.Vec3(0.3, 0.2, 0.025));
+          mass = 2.5;
+          break;
+        }
+        case 'tumbler': {
+          // 스테인리스 보온병 텀블러
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.052, 0.2, 16), M(color || 0xc8cdd0, 0.32, 0.85));
+          g.add(body);
+          // 허리 라인 (디테일)
+          const waist = new THREE.Mesh(new THREE.TorusGeometry(0.061, 0.0035, 6, 18), M(0x888888, 0.4, 0.7));
+          waist.rotation.x = Math.PI / 2;
+          waist.position.y = 0.04;
+          g.add(waist);
+          // 뚜껑
+          const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.063, 0.063, 0.028, 16), M(0x222222, 0.6, 0.15));
+          lid.position.y = 0.114;
+          g.add(lid);
+          // 음용구
+          const sip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.022, 8), M(0x111111, 0.5));
+          sip.position.set(0.03, 0.135, 0);
+          g.add(sip);
+          shape = new CANNON.Cylinder(0.06, 0.052, 0.2, 12);
+          mass = 0.5;
+          break;
+        }
+        case 'glasses': {
+          // 안경: 림 두 개 + 다리 + 렌즈
+          const frameMat = M(color || 0x222222, 0.4, 0.35);
+          const rimL = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 20), frameMat);
+          rimL.position.x = -0.052;
+          g.add(rimL);
+          const rimR = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 20), frameMat);
+          rimR.position.x = 0.052;
+          g.add(rimR);
+          // 브릿지 (코받침대)
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.006, 0.006), frameMat);
+          bridge.position.set(0, 0.005, 0);
+          g.add(bridge);
+          // 다리 (좌우)
+          const tempL = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.13), frameMat);
+          tempL.position.set(-0.094, 0, -0.06);
+          g.add(tempL);
+          const tempR = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.13), frameMat);
+          tempR.position.set(0.094, 0, -0.06);
+          g.add(tempR);
+          // 렌즈 (반투명 메탈)
+          const lensMat = Toon({color: 0xaaccff, transparent: true, opacity: 0.45, roughness: 0.15, metalness: 0.5});
+          const lensL = new THREE.Mesh(new THREE.CircleGeometry(0.04, 18), lensMat);
+          lensL.position.set(-0.052, 0, 0.001);
+          g.add(lensL);
+          const lensR = new THREE.Mesh(new THREE.CircleGeometry(0.04, 18), lensMat);
+          lensR.position.set(0.052, 0, 0.001);
+          g.add(lensR);
+          shape = new CANNON.Box(new CANNON.Vec3(0.1, 0.012, 0.07));
+          mass = 0.05;
+          break;
+        }
+        case 'sticky_notes': {
+          // 노란 포스트잇 더미
+          const padBase = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.022, 0.1), M(color || 0xffe680, 0.95));
+          g.add(padBase);
+          // 살짝 어긋난 윗장
+          const topSheet = new THREE.Mesh(new THREE.BoxGeometry(0.097, 0.003, 0.097), M(0xfff3a0, 0.9));
+          topSheet.position.set(0.005, 0.013, -0.003);
+          topSheet.rotation.y = 0.06;
+          g.add(topSheet);
+          // 작게 끄적인 글자 (검은 줄)
+          const scribble = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.001, 0.004), M(0x222222));
+          scribble.position.set(0, 0.015, 0.01);
+          g.add(scribble);
+          shape = new CANNON.Box(new CANNON.Vec3(0.05, 0.012, 0.05));
+          mass = 0.2;
+          break;
+        }
+        case 'folder': {
+          // 클립보드 / 서류파일
+          const cover = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.012, 0.32), M(color || 0x2c3e50, 0.7));
+          g.add(cover);
+          // 흰 종이 라벨
+          const label = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.001, 0.06), M(0xffffff, 0.85));
+          label.position.set(0, 0.007, 0.08);
+          g.add(label);
+          // 라벨 위 글자줄
+          const labelLine = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.0005, 0.004), M(0x222222));
+          labelLine.position.set(0, 0.0085, 0.08);
+          g.add(labelLine);
+          // 메탈 클립
+          const clip = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.01, 0.045), M(0xb0b8be, 0.3, 0.8));
+          clip.position.set(0, 0.011, -0.13);
+          g.add(clip);
+          // 클립 손잡이
+          const clipBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.005, 0.012), M(0x888a8e, 0.4, 0.7));
+          clipBar.position.set(0, 0.018, -0.135);
+          g.add(clipBar);
+          shape = new CANNON.Box(new CANNON.Vec3(0.12, 0.008, 0.16));
+          mass = 0.4;
+          break;
+        }
+        default: {
+          g.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), M(color || 0x888888)));
+          shape = new CANNON.Box(new CANNON.Vec3(0.075, 0.075, 0.075));
+          mass = 0.5;
+        }
+      }
+
+      g.userData.color = color || 0xcccccc;
+      g.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; }});
+      // 큰 박스형 아이템에만 외곽선 (작은 아이템은 toon 머티리얼만으로 충분)
+      if (type === 'laptop' || type === 'monitor' || type === 'phone' || type === 'folder') {
+        addOutline(g, 1.04);
+      }
+      return {group: g, shape, mass};
+    }
+
+    function createItem(type, pos, color) {
+      const built = buildItemMesh(type, color);
+      const mesh = built.group;
+      mesh.position.copy(pos);
+
+      const body = new CANNON.Body({mass: built.mass, shape: built.shape});
+      body.position.copy(pos);
+      body.linearDamping = 0.3;
+      body.angularDamping = 0.4;
+      body.addEventListener('collide', e => {
+        if (GameState.scene !== 'finale' || finalePhase !== 0) return;
+        let v = 0;
+        try {
+          if (e.contact && typeof e.contact.getImpactVelocityAlongNormal === 'function') {
+            v = Math.abs(e.contact.getImpactVelocityAlongNormal());
+          } else if (body.velocity) {
+            v = body.velocity.length();
+          }
+        } catch(_) { v = body.velocity ? body.velocity.length() : 0; }
+        const now = Date.now();
+        if (v > 0.8 && now - (window.__lastImpactSfx || 0) > 25) {
+          window.__lastImpactSfx = now;
+          // 강한 충돌이면 와장창, 약하면 단순 톡
+          if (v > 2.5) {
+            playCrash(Math.min(1.5, v / 4));
+            // 큰 충돌이면 추가 파편
+            if (v > 4 && now - (window.__lastBigCrash || 0) > 80) {
+              window.__lastBigCrash = now;
+              spawnDebris(body.position.clone(), mesh.userData.color, 8, Math.min(1.5, v / 5));
+            }
+            // 폭발 가능 아이템: 강한 충돌 시 1회 폭발
+            const expl = ExplosiveItems[type];
+            if (expl && v > 3.5 && !mesh.userData.exploded) {
+              mesh.userData.exploded = true;
+              spawnExplosion(body.position.clone(), expl, type);
+            }
+          } else {
+            const vol = Math.min(0.08, 0.018 + v * 0.01);
+            playTone(220 + Math.random() * 600, 0.04 + Math.random() * 0.03, 'square', vol);
+          }
+        }
+      });
+      world.addBody(body);
+
+      return {mesh, body, type};
+    }
+
+    function getAudio() {
+      if (!audioCtx) {
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { audioCtx = null; }
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type='sine', vol=0.15) {
+      const ctx = getAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = vol;
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function playNoise(duration, vol=0.3, filterFreq=2000) {
+      const ctx = getAudio();
+      if (!ctx) return;
+      const bufferSize = ctx.sampleRate * duration;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = filterFreq;
+      const gain = ctx.createGain();
+      gain.gain.value = vol;
+      src.connect(filter).connect(gain).connect(ctx.destination);
+      src.start();
+    }
+
+    function playCrash(intensity = 1.0) {
+      // 와장창: 노이즈 + 다중 톤
+      playNoise(0.12, Math.min(0.4, 0.15 * intensity), 5000);
+      playTone(1400 + Math.random() * 1600, 0.06, 'triangle', Math.min(0.06, 0.025 * intensity));
+      setTimeout(() => playTone(900 + Math.random() * 1100, 0.05, 'square', Math.min(0.05, 0.022 * intensity)), 25);
+      setTimeout(() => playTone(1700 + Math.random() * 900, 0.04, 'triangle', Math.min(0.04, 0.018 * intensity)), 55);
+      setTimeout(() => playTone(600 + Math.random() * 600, 0.04, 'sawtooth', Math.min(0.04, 0.015 * intensity)), 80);
+    }
+
+    function playNpcHit() {
+      // 둔탁한 퍽
+      playNoise(0.08, 0.4, 250);
+      playTone(70, 0.18, 'sawtooth', 0.22);
+      // 신음
+      setTimeout(() => playTone(440, 0.12, 'triangle', 0.12), 60);
+      setTimeout(() => playTone(330, 0.18, 'triangle', 0.1), 130);
+    }
+
+    function spawnDebris(pos, color, count=14, intensity=1) {
+      // 와장창: 다양한 색/크기 파편
+      const colors = [color, color, 0xffffff, 0x222222, color];
+      for (let i = 0; i < count; i++) {
+        const sz = 0.04 + Math.random() * 0.08;
+        const c = colors[Math.floor(Math.random() * colors.length)];
+        const geo = Math.random() < 0.5
+          ? new THREE.BoxGeometry(sz, sz * 0.6, sz)
+          : new THREE.TetrahedronGeometry(sz * 0.7);
+        const mat = Toon({color: c, roughness: 0.7});
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(pos);
+        p.castShadow = true;
+        scene.add(p);
+        const speed = 4 + Math.random() * 5 * intensity;
+        particles.push({
+          mesh: p,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * speed * 1.5,
+            Math.random() * speed + 2,
+            (Math.random() - 0.5) * speed * 1.5
+          ),
+          angVel: new THREE.Vector3((Math.random()-0.5)*15, (Math.random()-0.5)*15, (Math.random()-0.5)*15),
+          life: 1.8 + Math.random() * 0.5
+        });
+      }
+    }
+
+    function spawnParticles(pos, color, count=8) {
+      const geo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+      const mat = Toon({color, roughness: 0.8});
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(pos);
+        p.castShadow = true;
+        scene.add(p);
+        particles.push({
+          mesh: p,
+          vel: new THREE.Vector3((Math.random()-0.5)*6, Math.random()*4+2, (Math.random()-0.5)*6),
+          angVel: new THREE.Vector3((Math.random()-0.5)*8, (Math.random()-0.5)*8, (Math.random()-0.5)*8),
+          life: 1.5
+        });
+      }
+    }
+
+    // ===== 화려한 폭발 효과 =====
+    function spawnExplosion(pos, info, type) {
+      const color = info.color;
+      const intensity = info.intensity;
+      // 1) 화면 flash (주황 글로우)
+      flashScreen('rgba(255, 180, 80, 0.65)', 280);
+      // 2) 큰 파편 다발 (color + 화염 톤)
+      spawnDebris(pos, color, 28, intensity * 1.6);
+      spawnDebris(pos, 0xff8c30, 12, intensity * 1.4);   // 오렌지 화염
+      spawnDebris(pos, 0xffe060, 8, intensity * 1.2);    // 노란 스파크
+      // 3) 글로우 원형 mesh (잠깐 보였다 사라짐)
+      const glowMat = new THREE.MeshBasicMaterial({color: 0xffd060, transparent: true, opacity: 0.85});
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), glowMat);
+      glow.position.copy(pos);
+      scene.add(glow);
+      let glowLife = 0.4;
+      const glowAnim = () => {
+        glowLife -= 1/60;
+        if (glowLife <= 0) {
+          scene.remove(glow);
+          return;
+        }
+        glow.scale.setScalar(1 + (0.4 - glowLife) * 4);
+        glow.material.opacity = glowLife / 0.4 * 0.85;
+        requestAnimationFrame(glowAnim);
+      };
+      requestAnimationFrame(glowAnim);
+      // 4) 사운드 (큰 boom + 폭발 잔향)
+      playNoise(0.35, 0.55, 180);
+      playTone(45 + Math.random() * 25, 0.4, 'sawtooth', 0.28);
+      setTimeout(() => playNoise(0.25, 0.35, 80), 60);
+      setTimeout(() => playTone(80 + Math.random() * 50, 0.2, 'square', 0.12), 120);
+      // 5) 카메라 흔들림
+      GameState.shake = Math.max(GameState.shake || 0, 0.22);
+      // 6) 보너스 점수 + 팝업
+      GameState.score = (GameState.score || 0) + info.bonus;
+      const screenPos = new THREE.Vector3();
+      screenPos.copy(pos).add(new THREE.Vector3(0, 0.3, 0));
+      screenPos.project(camera);
+      const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+      const y = Math.max(50, Math.min(window.innerHeight - 100, (screenPos.y * -0.5 + 0.5) * window.innerHeight));
+      const el = document.createElement('div');
+      el.className = 'score-popup explosion';
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.innerHTML = '💥 ' + (info.name || type) + '<br>+₩' + info.bonus.toLocaleString();
+      document.getElementById('ui-container').appendChild(el);
+      setTimeout(() => el.remove(), 2400);
+    }
+
+    function captureReplayFrame(t) {
+      replayData.push({
+        t,
+        items: gameObjects.items.map(it => ({
+          px: it.body.position.x, py: it.body.position.y, pz: it.body.position.z,
+          qx: it.body.quaternion.x, qy: it.body.quaternion.y, qz: it.body.quaternion.z, qw: it.body.quaternion.w,
+          s: it.mesh.scale.x
+        })),
+        npcs: gameObjects.npcs.map(n => ({
+          px: n.position.x, py: n.position.y, pz: n.position.z,
+          rx: n.rotation.x, ry: n.rotation.y, rz: n.rotation.z
+        })),
+        tablePx: gameObjects.table.position.x,
+        tablePy: gameObjects.table.position.y,
+        tablePz: gameObjects.table.position.z,
+        tableQx: gameObjects.table.quaternion.x,
+        tableQy: gameObjects.table.quaternion.y,
+        tableQz: gameObjects.table.quaternion.z,
+        tableQw: gameObjects.table.quaternion.w
+      });
+    }
+
+    function applyReplayAt(t) {
+      if (replayData.length === 0) return;
+      let frame = replayData[0];
+      for (let i = 0; i < replayData.length; i++) {
+        if (replayData[i].t > t) break;
+        frame = replayData[i];
+      }
+      frame.items.forEach((d, idx) => {
+        const it = gameObjects.items[idx];
+        if (it) {
+          it.mesh.position.set(d.px, d.py, d.pz);
+          it.mesh.quaternion.set(d.qx, d.qy, d.qz, d.qw);
+          it.mesh.scale.setScalar(d.s);
+        }
+      });
+      frame.npcs.forEach((d, idx) => {
+        const n = gameObjects.npcs[idx];
+        if (n) {
+          n.position.set(d.px, d.py, d.pz);
+          n.rotation.set(d.rx, d.ry, d.rz);
+        }
+      });
+      gameObjects.table.position.set(frame.tablePx, frame.tablePy, frame.tablePz);
+      gameObjects.table.quaternion.set(frame.tableQx, frame.tableQy, frame.tableQz, frame.tableQw);
+    }
+
+    function showFinalScores() {
+      let delay = 0;
+      gameObjects.items.forEach((obj, idx) => {
+        if (obj.itemScore && obj.itemScore > 0) {
+          setTimeout(() => {
+            const screenPos = new THREE.Vector3();
+            screenPos.copy(obj.mesh.position);
+            if (obj.mesh.scale.x === 0) screenPos.y = 0;
+            screenPos.project(camera);
+            const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+            const y = Math.max(50, Math.min(window.innerHeight - 100, (screenPos.y * -0.5 + 0.5) * window.innerHeight));
+            const el = document.createElement('div');
+            el.className = 'score-popup';
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            el.textContent = '+' + obj.itemScore;
+            document.getElementById('ui-container').appendChild(el);
+            setTimeout(() => el.remove(), 2200);
+            playTone(500 + idx * 30, 0.08, 'square', 0.06);
+            spawnParticles(new THREE.Vector3(obj.mesh.position.x, Math.max(0.3, obj.mesh.position.y), obj.mesh.position.z), obj.mesh.userData.color, 4);
+          }, delay);
+          delay += 130;
+        }
+      });
+    }
+
+    function flashScreen(color='rgba(255,0,0,0.6)', duration=300) {
+      const flash = document.createElement('div');
+      flash.style.cssText = `position:fixed;top:0;left:0;width:100%;height:100%;background:${color};pointer-events:none;z-index:300;transition:opacity ${duration}ms ease-out;opacity:1`;
+      document.getElementById('ui-container').appendChild(flash);
+      requestAnimationFrame(() => flash.style.opacity = '0');
+      setTimeout(() => flash.remove(), duration + 50);
+    }
+
+    // ===== NPC 자극 말풍선 (buildup 단계) =====
+    function spawnNpcQuip(npcIdx, message) {
+      const npc = gameObjects.npcs[npcIdx];
+      if (!npc) return;
+      const screenPos = new THREE.Vector3();
+      screenPos.copy(npc.position).add(new THREE.Vector3(0, 1.85, 0));
+      screenPos.project(camera);
+      // 카메라 뒤면 띄우지 않음
+      if (screenPos.z > 1) return;
+      // 가장자리 NPC도 말풍선이 화면 안에 보이도록 clamp
+      const margin = 100;
+      const rawX = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+      const x = Math.min(Math.max(rawX, margin), window.innerWidth - margin);
+      const y = Math.max(70, (screenPos.y * -0.5 + 0.5) * window.innerHeight);
+      const el = document.createElement('div');
+      el.className = 'npc-quip';
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.textContent = message;
+      document.getElementById('ui-container').appendChild(el);
+      // 살짝 짹짹거리는 톤 (말소리 흉내)
+      playTone(180 + Math.random() * 120, 0.05, 'square', 0.04);
+      setTimeout(() => playTone(220 + Math.random() * 180, 0.04, 'square', 0.035), 60);
+      // 해당 NPC 강조 흔들림
+      npc.userData.quipUntil = Date.now() + 700;
+      setTimeout(() => el.remove(), 1850);
+    }
+
+    function createPlayerFace(pos) {
+      const group = new THREE.Group();
+      const inkMat = new THREE.MeshBasicMaterial({color: 0x000000});
+
+      // 머리 (좀 더 따뜻한 살구색)
+      const headGeo = new THREE.SphereGeometry(0.5, 32, 32);
+      const headMat = Toon({color: 0xffd5b0});
+      const head = new THREE.Mesh(headGeo, headMat);
+      group.add(head);
+
+      // 머리카락 (검은 반구) — 모자처럼 위쪽만 (이마와 눈썹 보이게)
+      const hairGeo = new THREE.SphereGeometry(0.515, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2.7);
+      const hairMat = Toon({color: 0x1a0f08});
+      const hair = new THREE.Mesh(hairGeo, hairMat);
+      group.add(hair);
+
+      // ===== 분홍 볼 (양쪽, 가로로 긴 타원) =====
+      const cheekMat = new THREE.MeshBasicMaterial({color: 0xff7878});
+      const cheekGeo = new THREE.SphereGeometry(0.095, 16, 12);
+      const cheekL = new THREE.Mesh(cheekGeo, cheekMat);
+      cheekL.position.set(-0.28, -0.06, 0.42);
+      cheekL.scale.set(1.3, 0.85, 0.32);
+      cheekL.userData.skipOutline = true;
+      group.add(cheekL);
+      const cheekR = new THREE.Mesh(cheekGeo, cheekMat);
+      cheekR.position.set(0.28, -0.06, 0.42);
+      cheekR.scale.set(1.3, 0.85, 0.32);
+      cheekR.userData.skipOutline = true;
+      group.add(cheekR);
+
+      // ===== 닫힌 눈 (만족 ^ ^) - rotation.z=0 이면 위쪽 반원 (^) =====
+      const eyeGeo = new THREE.TorusGeometry(0.085, 0.022, 8, 18, Math.PI);
+      const eyeL = new THREE.Mesh(eyeGeo, inkMat);
+      eyeL.position.set(-0.17, 0.04, 0.47);
+      // rotation.z = 0 → ^ 모양 (양 끝이 아래, 가운데가 위로 솟음)
+      eyeL.userData.skipOutline = true;
+      group.add(eyeL);
+      const eyeR = new THREE.Mesh(eyeGeo, inkMat);
+      eyeR.position.set(0.17, 0.04, 0.47);
+      eyeR.userData.skipOutline = true;
+      group.add(eyeR);
+
+      // ===== 굵은 눈썹 (이마 부분에, hair 밖으로 나오게) =====
+      const browGeo = new THREE.BoxGeometry(0.13, 0.025, 0.018);
+      const browL = new THREE.Mesh(browGeo, inkMat);
+      browL.position.set(-0.17, 0.13, 0.46);
+      browL.rotation.z = 0.22;         // 안쪽 끝(우측)이 위 → 만족스러운 표정
+      browL.userData.skipOutline = true;
+      group.add(browL);
+      const browR = new THREE.Mesh(browGeo, inkMat);
+      browR.position.set(0.17, 0.13, 0.46);
+      browR.rotation.z = -0.22;        // 대칭, 안쪽 끝(좌측)이 위
+      browR.userData.skipOutline = true;
+      group.add(browR);
+
+      // ===== 와이드 미소 (큰 호, rotation.z=0 → 위쪽 반원) =====
+      // 여기서는 입꼬리가 위로 올라간 미소 = 아래쪽 반원이 필요 → rotation.z = Math.PI 적용
+      const mouthGeo = new THREE.TorusGeometry(0.19, 0.029, 10, 32, Math.PI);
+      const mouth = new THREE.Mesh(mouthGeo, inkMat);
+      mouth.position.set(0, -0.06, 0.46);
+      mouth.rotation.z = Math.PI;      // 아래쪽 반원 (U 모양 = 미소)
+      mouth.userData.skipOutline = true;
+      group.add(mouth);
+
+      // ===== 입 안쪽 (진한 어둠 — 미소 안의 입을 벌린 느낌, 이빨 두드러지게) =====
+      const innerMouthMat = new THREE.MeshBasicMaterial({color: 0x180404});
+      const innerMouth = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 12), innerMouthMat);
+      innerMouth.position.set(0, -0.135, 0.45);
+      innerMouth.scale.set(1.0, 0.5, 0.12);
+      innerMouth.userData.skipOutline = true;
+      group.add(innerMouth);
+
+      // ===== 흰 이빨 (위쪽 한 줄) — 어두운 입안에 또렷하게 =====
+      const teethMat = new THREE.MeshBasicMaterial({color: 0xffffff});
+      const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.04, 0.012), teethMat);
+      teeth.position.set(0, -0.105, 0.465);
+      teeth.userData.skipOutline = true;
+      group.add(teeth);
+
+      // 이빨 사이 세로선 (앞니 디테일)
+      const teethGap = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.04, 0.014), inkMat);
+      teethGap.position.set(0, -0.105, 0.466);
+      teethGap.userData.skipOutline = true;
+      group.add(teethGap);
+
+      // ===== 후광 (해탈) =====
+      const haloGeo = new THREE.TorusGeometry(0.55, 0.025, 12, 32);
+      const haloMat = new THREE.MeshBasicMaterial({color: 0xffe97a, transparent: true, opacity: 0.9});
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.position.set(0, 0.55, 0);
+      halo.rotation.x = Math.PI / 2.5;
+      halo.userData.skipOutline = true;
+      group.add(halo);
+
+      // ===== 빛나는 외광 (얇게 — 얼굴 features 보호) =====
+      const glowGeo = new THREE.SphereGeometry(0.72, 16, 16);
+      const glowMat = new THREE.MeshBasicMaterial({color: 0xfff5cc, transparent: true, opacity: 0.10});
+      const glow = new THREE.Mesh(glowGeo, glowMat);
+      glow.userData.skipOutline = true;
+      group.add(glow);
+
+      // ===== 검정 외곽선 (머리 + 머리카락에만) =====
+      addOutline(group, 1.04);
+
+      group.position.copy(pos);
+      group.visible = false;
+      return group;
+    }
+
+    function createNPC(pos, opts = {}) {
+      const group = new THREE.Group();
+      const scale = opts.isChild ? 0.78 : 1.0;
+      const skinColor = opts.skinColor || 0xfdbcb4;
+      const hairColor = opts.hairColor || 0x2b1810;
+      const shirtColor = opts.shirtColor || 0x4477aa;
+      const pantsColor = opts.pantsColor || 0x222222;
+
+      // 머리
+      const headGeo = new THREE.SphereGeometry(0.22 * scale, 18, 18);
+      const headMat = Toon({color: skinColor, roughness: 0.55});
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.y = 0.95 * scale;
+      head.castShadow = true;
+      head.receiveShadow = true;
+      group.add(head);
+
+      // 머리카락 (반구)
+      if (!opts.bald) {
+        const hairGeo = new THREE.SphereGeometry(0.235 * scale, 18, 18, 0, Math.PI * 2, 0, Math.PI / 2.1);
+        const hairMat = Toon({color: hairColor, roughness: 0.75});
+        const hair = new THREE.Mesh(hairGeo, hairMat);
+        hair.position.y = 0.95 * scale;
+        hair.castShadow = true;
+        group.add(hair);
+
+        // 옆머리/긴머리 (옵션)
+        if (opts.longHair) {
+          const sideHairGeo = new THREE.BoxGeometry(0.46 * scale, 0.32 * scale, 0.12 * scale);
+          const sideHair = new THREE.Mesh(sideHairGeo, hairMat);
+          sideHair.position.set(0, 0.83 * scale, -0.03 * scale);
+          group.add(sideHair);
+        }
+      }
+
+      // 모자 (옵션)
+      if (opts.hatColor) {
+        const hatMat = Toon({color: opts.hatColor, roughness: 0.6});
+        const capGeo = new THREE.SphereGeometry(0.24 * scale, 18, 18, 0, Math.PI * 2, 0, Math.PI / 2.3);
+        const cap = new THREE.Mesh(capGeo, hatMat);
+        cap.position.y = 0.97 * scale;
+        cap.castShadow = true;
+        group.add(cap);
+        // 모자 챙
+        const brimGeo = new THREE.BoxGeometry(0.42 * scale, 0.04 * scale, 0.18 * scale);
+        const brim = new THREE.Mesh(brimGeo, hatMat);
+        brim.position.set(0, 1.05 * scale, 0.18 * scale);
+        group.add(brim);
+      }
+
+      // 평소 눈 (작은 검정 점, 평온함) — 기본 표시 (분노 표정 NPC는 hide)
+      const calmEyeMat = new THREE.MeshBasicMaterial({color: 0x000000});
+      const calmEyeGeo = new THREE.SphereGeometry(0.026 * scale, 10, 10);
+      const calmEyeL = new THREE.Mesh(calmEyeGeo, calmEyeMat);
+      calmEyeL.position.set(-0.075 * scale, 0.97 * scale, 0.213 * scale);
+      calmEyeL.visible = !opts.angerExpression;
+      group.add(calmEyeL);
+      const calmEyeR = new THREE.Mesh(calmEyeGeo, calmEyeMat);
+      calmEyeR.position.set(0.075 * scale, 0.97 * scale, 0.213 * scale);
+      calmEyeR.visible = !opts.angerExpression;
+      group.add(calmEyeR);
+
+      // ===== 분노 표정 (player 전용) — 사선 눈썹 + 노려보는 눈 =====
+      if (opts.angerExpression) {
+        const inkMat = new THREE.MeshBasicMaterial({color: 0x000000});
+        // 사선 눈썹 (안쪽 끝이 아래로, 찡그린 V 형태)
+        const browL = new THREE.Mesh(new THREE.BoxGeometry(0.085 * scale, 0.02 * scale, 0.014 * scale), inkMat);
+        browL.position.set(-0.078 * scale, 1.025 * scale, 0.215 * scale);
+        browL.rotation.z = -0.45;       // 안쪽 아래
+        browL.userData.skipOutline = true;
+        group.add(browL);
+        const browR = new THREE.Mesh(new THREE.BoxGeometry(0.085 * scale, 0.02 * scale, 0.014 * scale), inkMat);
+        browR.position.set(0.078 * scale, 1.025 * scale, 0.215 * scale);
+        browR.rotation.z = 0.45;
+        browR.userData.skipOutline = true;
+        group.add(browR);
+        // 노려보는 눈 (눈썹 아래 짧은 가로 박스)
+        const angryEyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05 * scale, 0.022 * scale, 0.012 * scale), inkMat);
+        angryEyeL.position.set(-0.08 * scale, 0.96 * scale, 0.215 * scale);
+        angryEyeL.userData.skipOutline = true;
+        group.add(angryEyeL);
+        const angryEyeR = new THREE.Mesh(new THREE.BoxGeometry(0.05 * scale, 0.022 * scale, 0.012 * scale), inkMat);
+        angryEyeR.position.set(0.08 * scale, 0.96 * scale, 0.215 * scale);
+        angryEyeR.userData.skipOutline = true;
+        group.add(angryEyeR);
+      }
+
+      // 놀란 눈 (큰 흰자위 + 동공) - 스와이프 후에만
+      const eyeWhiteMat = new THREE.MeshBasicMaterial({color: 0xffffff});
+      const eyeBlackMat = new THREE.MeshBasicMaterial({color: 0x000000});
+      const eyeWGeo = new THREE.SphereGeometry(0.05 * scale, 14, 14);
+      const eyeBGeo = new THREE.SphereGeometry(0.028 * scale, 12, 12);
+      const eyeWL = new THREE.Mesh(eyeWGeo, eyeWhiteMat);
+      eyeWL.position.set(-0.085 * scale, 0.98 * scale, 0.19 * scale);
+      eyeWL.visible = false;
+      group.add(eyeWL);
+      const eyeBL = new THREE.Mesh(eyeBGeo, eyeBlackMat);
+      eyeBL.position.set(-0.085 * scale, 0.98 * scale, 0.215 * scale);
+      eyeBL.visible = false;
+      group.add(eyeBL);
+      const eyeWR = new THREE.Mesh(eyeWGeo, eyeWhiteMat);
+      eyeWR.position.set(0.085 * scale, 0.98 * scale, 0.19 * scale);
+      eyeWR.visible = false;
+      group.add(eyeWR);
+      const eyeBR = new THREE.Mesh(eyeBGeo, eyeBlackMat);
+      eyeBR.position.set(0.085 * scale, 0.98 * scale, 0.215 * scale);
+      eyeBR.visible = false;
+      group.add(eyeBR);
+
+      group.userData.calmEyes = [calmEyeL, calmEyeR];
+      group.userData.surpriseEyes = [eyeWL, eyeBL, eyeWR, eyeBR];
+
+      const mouthMat = new THREE.MeshBasicMaterial({color: 0x551111});
+      let mouth;
+      if (opts.angerExpression) {
+        // 으르렁 입 (위쪽 반원 ∩ + 흰 이빨)
+        const angryMouthGeo = new THREE.TorusGeometry(0.07 * scale, 0.02 * scale, 8, 18, Math.PI);
+        mouth = new THREE.Mesh(angryMouthGeo, mouthMat);
+        mouth.position.set(0, 0.85 * scale, 0.215 * scale);
+        mouth.rotation.x = Math.PI / 2;
+        // rotation.z = 0 (위쪽 반원 = 찡그림 ∩)
+        group.add(mouth);
+        // 노출된 흰 이빨
+        const teethMat = new THREE.MeshBasicMaterial({color: 0xfff8e0});
+        const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.09 * scale, 0.022 * scale, 0.012 * scale), teethMat);
+        teeth.position.set(0, 0.835 * scale, 0.218 * scale);
+        teeth.userData.skipOutline = true;
+        group.add(teeth);
+      } else {
+        // 웃는 입 (Torus 반원, 위로 휘어짐)
+        const mouthGeo = new THREE.TorusGeometry(0.075 * scale, 0.018 * scale, 8, 18, Math.PI);
+        mouth = new THREE.Mesh(mouthGeo, mouthMat);
+        mouth.position.set(0, 0.86 * scale, 0.21 * scale);
+        mouth.rotation.x = Math.PI / 2;  // ring을 정면 방향으로 눕힘
+        mouth.rotation.z = Math.PI;       // 반원을 아래로 (웃는 모양)
+        group.add(mouth);
+      }
+
+      // 분홍 볼 (귀여운 느낌)
+      const cheekMat = new THREE.MeshBasicMaterial({color: 0xff9999, transparent: true, opacity: 0.55});
+      const cheekGeo = new THREE.SphereGeometry(0.04 * scale, 8, 8);
+      const cheekL = new THREE.Mesh(cheekGeo, cheekMat);
+      cheekL.position.set(-0.13 * scale, 0.9 * scale, 0.18 * scale);
+      group.add(cheekL);
+      const cheekR = new THREE.Mesh(cheekGeo, cheekMat);
+      cheekR.position.set(0.13 * scale, 0.9 * scale, 0.18 * scale);
+      group.add(cheekR);
+
+      // 목
+      const neckGeo = new THREE.CylinderGeometry(0.06 * scale, 0.07 * scale, 0.08 * scale, 12);
+      const neck = new THREE.Mesh(neckGeo, headMat);
+      neck.position.y = 0.7 * scale;
+      group.add(neck);
+
+      // 셔츠
+      const bodyGeo = new THREE.BoxGeometry(0.4 * scale, 0.48 * scale, 0.24 * scale);
+      const bodyMat = Toon({color: shirtColor, roughness: 0.85});
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.42 * scale;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      // 다리/하의
+      const pantsGeo = new THREE.BoxGeometry(0.36 * scale, 0.18 * scale, 0.22 * scale);
+      const pantsMat = Toon({color: pantsColor, roughness: 0.85});
+      const pants = new THREE.Mesh(pantsGeo, pantsMat);
+      pants.position.y = 0.09 * scale;
+      pants.castShadow = true;
+      group.add(pants);
+
+      // 분노 느낌표 마크 (머리 위) - 처음엔 숨김, 스와이프 후에만 표시
+      const angerMat = new THREE.MeshBasicMaterial({color: 0xff4500});
+      const stickGeo = new THREE.BoxGeometry(0.06 * scale, 0.22 * scale, 0.06 * scale);
+      const stick = new THREE.Mesh(stickGeo, angerMat);
+      stick.position.y = (1.45 + 0.1) * scale;
+      stick.visible = false;
+      group.add(stick);
+      const dotGeo = new THREE.SphereGeometry(0.05 * scale, 10, 10);
+      const dot = new THREE.Mesh(dotGeo, angerMat);
+      dot.position.y = 1.27 * scale;
+      dot.visible = false;
+      group.add(dot);
+      group.userData.angerMark = [stick, dot];
+
+      // 데미지 오버레이 (맞으면 빨간 깜빡임)
+      const damageOverlay = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 18, 16),
+        new THREE.MeshBasicMaterial({color: 0xff1818, transparent: true, opacity: 0.6})
+      );
+      damageOverlay.position.y = 0.5 * scale;
+      damageOverlay.scale.set(1.0, 1.7, 0.7);
+      damageOverlay.visible = false;
+      group.add(damageOverlay);
+      group.userData.damageOverlay = damageOverlay;
+      // 데미지 오버레이는 외곽선 처리에서 제외
+      damageOverlay.userData.skipOutline = true;
+      // 분노/놀란 눈 마크도 외곽선 제외 (장식 요소)
+      [stick, dot, eyeWL, eyeBL, eyeWR, eyeBR, calmEyeL, calmEyeR, mouth, cheekL, cheekR].forEach(m => { if (m) m.userData.skipOutline = true; });
+
+      // 포트나이트풍 외곽선
+      addOutline(group, 1.05);
+
+      // idle 애니메이션 위상 (NPC마다 다르게)
+      group.userData.idlePhase = Math.random() * Math.PI * 2;
+      group.userData.basePos = pos.clone();
+      group.userData.quipUntil = 0;
+      // 이동 NPC 옵션
+      if (opts.walkPath) {
+        group.userData.walkPath = opts.walkPath;
+        group.userData.walkSpeed = opts.walkSpeed || 0.5;
+      }
+
+      group.position.copy(pos);
+      group.scale.setScalar(1.45);
+      return group;
+    }
+
+    // ===== 플레이어 캐릭터 (3인칭 시점에서 책상 뒤엎는 사람) =====
+    function createPlayerCharacter(pos) {
+      // NPC와 같은 형태 + 분노 표정 + 팔 추가
+      const opts = {
+        hairColor: 0x1a0f08,
+        shirtColor: 0x3a5070,
+        pantsColor: 0x111122,
+        angerExpression: true   // 분노 표정 (사선 눈썹 + 노려보는 눈 + 으르렁 입 + 이빨)
+      };
+      const group = createNPC(pos, opts);
+      group.userData.isPlayer = true;
+      // 분노 ! 마크는 NPC 전용 (hit 강조). player는 사선 눈썹/이빨로 분노 표현 충분.
+      if (group.userData.angerMark) group.userData.angerMark.forEach(m => m.visible = false);
+      // 등이 카메라 향하게 180° 회전 (3인칭 OTS, phase 0/6)
+      group.rotation.y = Math.PI;
+      // NPC scale(1.45) override → 플레이어는 정상 크기
+      group.scale.setScalar(1.0);
+
+      // 팔 ×2 (어깨 group 안에 mesh를 아래로 배치 → group rotation으로 어깨 회전)
+      const armBodyMat = Toon({color: opts.shirtColor});
+      const skinMat = Toon({color: 0xfdbcb4});
+      const inkMat = new THREE.MeshBasicMaterial({color: 0x000000});
+      const outlineBackMat = new THREE.MeshBasicMaterial({color: 0x000000, side: THREE.BackSide});
+
+      ['L', 'R'].forEach(side => {
+        const dir = side === 'L' ? -1 : 1;
+        const armGroup = new THREE.Group();
+        armGroup.position.set(dir * 0.22, 0.55, 0);  // 어깨 위치
+        // 상박/하박 합쳐 단순 박스 1개
+        const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.36, 0.1), armBodyMat);
+        armMesh.position.y = -0.18;  // group 안에서 아래쪽 = 어깨에서 손까지
+        armMesh.castShadow = true;
+        armGroup.add(armMesh);
+        // 외곽선 (BackSide invert) — 팔 메시에 직접
+        const armOutline = new THREE.Mesh(armMesh.geometry, outlineBackMat);
+        armOutline.scale.setScalar(1.06);
+        armMesh.add(armOutline);
+        // 손 (살구색 sphere)
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), skinMat);
+        hand.position.y = -0.4;
+        hand.castShadow = true;
+        armGroup.add(hand);
+        const handOutline = new THREE.Mesh(hand.geometry, outlineBackMat);
+        handOutline.scale.setScalar(1.06);
+        hand.add(handOutline);
+        group.add(armGroup);
+        group.userData['arm' + side] = armGroup;
+      });
+
+      return group;
+    }
+
+    function setupScene(key) {
+      scene.clear();
+      world.bodies.forEach(b => world.removeBody(b));
+      gameObjects = {table: null, items: [], itemBodies: [], npcs: [], npcBodies: []};
+
+      tableFlipped = false;
+      tableFlipStart = null;
+      timeScale = 1.0;
+      impactFrameUntil = 0;
+      trackingTarget = null;
+      particles.forEach(p => scene.remove(p.mesh));
+      particles = [];
+      replayData = [];
+      finalePhase = 0;
+      finalePhaseStart = 0;
+      GameState._scoresShown = false;
+      GameState._faceSoundPlayed = false;
+      GameState._nextQuipAt = null;
+      GameState.combo = 0;
+      GameState.maxCombo = 0;
+      GameState.lastComboTime = -10;
+      window.__lastImpactSfx = 0;
+      camera.fov = defaultFov;
+      camera.updateProjectionMatrix();
+      playerFace = null;
+      playerChar = null;
+      camera.position.set(0, 1.2, 2.5);
+      cameraTarget = new THREE.Vector3(0, 1.2, -1);
+
+      const sit = Situations[key];
+      scene.background = sit.bgColor;
+
+      // toon 셰이딩에 어울리는 강한 ambient + directional
+      const amb = new THREE.AmbientLight(0xffffff, sit.ambientIntensity + 0.2);
+      scene.add(amb);
+
+      const dir = new THREE.DirectionalLight(0xffffff, sit.directionalIntensity + 0.15);
+      dir.position.set(5, 8, 5);
+      dir.castShadow = true;
+      dir.shadow.mapSize.set(2048, 2048);
+      dir.shadow.camera.left = -10;
+      dir.shadow.camera.right = 10;
+      dir.shadow.camera.top = 10;
+      dir.shadow.camera.bottom = -10;
+      scene.add(dir);
+
+      // ===== 방 생성 (벽 + 천장 + 시각적 바닥) =====
+      const roomW = 8, roomD = 9, roomH = 3;
+      const roomCZ = -1.5;
+      const wallMat = Toon({color: sit.wallColor || 0xcccccc, roughness: 0.85});
+      const floorMat = Toon({color: sit.floorColor || 0x444444, roughness: 0.95});
+
+      const floorVis = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.05, roomD), floorMat);
+      floorVis.position.set(0, -0.025, roomCZ);
+      floorVis.receiveShadow = true;
+      scene.add(floorVis);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.1), wallMat);
+      backWall.position.set(0, roomH/2, roomCZ - roomD/2);
+      backWall.receiveShadow = true;
+      scene.add(backWall);
+
+      // 쇼지 격자 (일본식 미닫이 문 패턴)
+      if (sit.shoji) {
+        const lineMat = new THREE.MeshBasicMaterial({color: 0x3a2614});
+        const backZ = roomCZ - roomD/2 + 0.06;
+        // 가로 살
+        for (let i = 1; i <= 5; i++) {
+          const lineGeo = new THREE.BoxGeometry(roomW * 0.7, 0.025, 0.025);
+          const line = new THREE.Mesh(lineGeo, lineMat);
+          line.position.set(0, i * 0.5, backZ);
+          scene.add(line);
+        }
+        // 세로 살
+        for (let i = -3; i <= 3; i++) {
+          const lineGeo = new THREE.BoxGeometry(0.025, roomH * 0.85, 0.025);
+          const line = new THREE.Mesh(lineGeo, lineMat);
+          line.position.set(i * 0.55, roomH/2, backZ);
+          scene.add(line);
+        }
+        // 좌우 캐비넷 (단순한 가구)
+        const cabMat = Toon({color: 0x5a3a1f, roughness: 0.7});
+        const cabL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.6, 1.0), cabMat);
+        cabL.position.set(-roomW/2 + 0.25, 0.8, roomCZ - roomD/2 + 0.7);
+        cabL.castShadow = true;
+        cabL.receiveShadow = true;
+        scene.add(cabL);
+        const cabR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.8, 1.2), cabMat);
+        cabR.position.set(roomW/2 - 0.25, 0.9, roomCZ - roomD/2 + 0.8);
+        cabR.castShadow = true;
+        cabR.receiveShadow = true;
+        scene.add(cabR);
+      }
+
+      // ===== 저녁식사: 천장 펜던트 등 + 벽 족자 =====
+      if (sit.pendantLamp) {
+        // 코드(천장에서 내려옴)
+        const cord = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.7, 0.025), Toon({color: 0x222222}));
+        cord.position.set(0, roomH - 0.35, roomCZ);
+        scene.add(cord);
+        // 갓 (역원뿔 형태)
+        const shadeGeo = new THREE.CylinderGeometry(0.42, 0.28, 0.32, 18);
+        const shade = new THREE.Mesh(shadeGeo, Toon({color: 0xfae5a0}));
+        shade.position.set(0, roomH - 0.85, roomCZ);
+        shade.castShadow = true;
+        scene.add(shade);
+        // 빛 아래 둥근 글로우 (단순 구)
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), new THREE.MeshBasicMaterial({color: 0xfff4cc}));
+        glow.position.set(0, roomH - 1.0, roomCZ);
+        scene.add(glow);
+      }
+      if (sit.scroll) {
+        // 벽 족자 (한자 같은 검은 라인 흉내)
+        const scrollPaper = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.2, 0.025), Toon({color: 0xf5e8d0}));
+        scrollPaper.position.set(-2.0, 1.6, roomCZ - roomD/2 + 0.04);
+        scene.add(scrollPaper);
+        // 위/아래 검은 막대 (롤러)
+        const rollerMat = Toon({color: 0x2a1810});
+        const rollerTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.04), rollerMat);
+        rollerTop.position.set(-2.0, 2.2, roomCZ - roomD/2 + 0.05);
+        scene.add(rollerTop);
+        const rollerBot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.04), rollerMat);
+        rollerBot.position.set(-2.0, 1.0, roomCZ - roomD/2 + 0.05);
+        scene.add(rollerBot);
+        // 한자 라인 (검은 굵은 선 3개)
+        for (let i = 0; i < 3; i++) {
+          const stroke = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 0.025), Toon({color: 0x111111}));
+          stroke.position.set(-2.0, 1.85 - i * 0.25, roomCZ - roomD/2 + 0.06);
+          scene.add(stroke);
+        }
+      }
+
+      // ===== 결혼식: 샹들리에 + 벽 꽃 화환 + 빨간 카펫 =====
+      if (sit.chandelier) {
+        const goldMat = Toon({color: 0xd4af37});
+        // 천장 부착 base
+        const baseChan = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12), goldMat);
+        baseChan.position.set(0, roomH - 0.05, roomCZ);
+        scene.add(baseChan);
+        // 메인 샹들리에 본체 (큰 골드 sphere)
+        const chandBody = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), goldMat);
+        chandBody.position.set(0, roomH - 0.5, roomCZ);
+        scene.add(chandBody);
+        // 매달린 코드
+        const chandCord = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.45, 0.015), goldMat);
+        chandCord.position.set(0, roomH - 0.27, roomCZ);
+        scene.add(chandCord);
+        // 매달린 크리스탈 구슬 6개 (방사형)
+        const crystalMat = new THREE.MeshBasicMaterial({color: 0xfff8d0, transparent: true, opacity: 0.9});
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const cx = Math.cos(a) * 0.35;
+          const cz = Math.sin(a) * 0.35;
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.42), goldMat);
+          arm.position.set(cx * 0.5, roomH - 0.5, roomCZ + cz * 0.5);
+          arm.lookAt(new THREE.Vector3(cx, roomH - 0.5, roomCZ + cz));
+          scene.add(arm);
+          const crystal = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), crystalMat);
+          crystal.position.set(cx, roomH - 0.55, roomCZ + cz);
+          scene.add(crystal);
+          // 작은 촛불 (위에)
+          const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.06, 8), Toon({color: 0xfffacd}));
+          candle.position.set(cx, roomH - 0.42, roomCZ + cz);
+          scene.add(candle);
+          const flame = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshBasicMaterial({color: 0xffd060}));
+          flame.position.set(cx, roomH - 0.36, roomCZ + cz);
+          scene.add(flame);
+        }
+      }
+      if (sit.flowerGarland) {
+        // 뒷벽 4 위치에 꽃 화환 (분홍/빨강 sphere 그룹)
+        const garlandPositions = [-2.5, -0.8, 0.8, 2.5];
+        garlandPositions.forEach(x => {
+          const ringMat = Toon({color: 0x4a8a3a});  // 녹색 잎
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 18), ringMat);
+          ring.position.set(x, 2.1, roomCZ - roomD/2 + 0.1);
+          scene.add(ring);
+          // 꽃 8개 (분홍/빨강 sphere)
+          const colors = [0xff6688, 0xff99aa, 0xff4466, 0xffeebb, 0xffaacc];
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            const fx = x + Math.cos(a) * 0.28;
+            const fy = 2.1 + Math.sin(a) * 0.28;
+            const c = colors[i % colors.length];
+            const flower = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), Toon({color: c}));
+            flower.position.set(fx, fy, roomCZ - roomD/2 + 0.13);
+            scene.add(flower);
+          }
+        });
+      }
+      if (sit.carpet) {
+        // 가운데 빨간 카펫 (책상 너머에서 카메라 방향까지)
+        const carpetMat = Toon({color: 0x8a1f2a});
+        const carpet = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.025, roomD - 1), carpetMat);
+        carpet.position.set(0, 0.013, roomCZ - 0.5);
+        carpet.receiveShadow = true;
+        scene.add(carpet);
+        // 카펫 가장자리 골드 트림
+        const trimMat = Toon({color: 0xd4af37});
+        const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, roomD - 1), trimMat);
+        trimL.position.set(-0.78, 0.018, roomCZ - 0.5);
+        scene.add(trimL);
+        const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, roomD - 1), trimMat);
+        trimR.position.set(0.78, 0.018, roomCZ - 0.5);
+        scene.add(trimR);
+      }
+
+      // ===== 사무실: 화이트보드 + 천장 형광등 + 화분 =====
+      if (sit.whiteboard) {
+        // 뒷벽 화이트보드
+        const wbFrame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.6, 0.04), Toon({color: 0x2a2a2a}));
+        wbFrame.position.set(0, 1.8, roomCZ - roomD/2 + 0.08);
+        scene.add(wbFrame);
+        const wbSurface = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 0.025), Toon({color: 0xfafafa}));
+        wbSurface.position.set(0, 1.8, roomCZ - roomD/2 + 0.10);
+        scene.add(wbSurface);
+        // 글자선/그래프 디테일
+        const inkMat = Toon({color: 0x1a1a1a});
+        // 윗줄 텍스트 흉내 (검은 짧은 박스 ×3)
+        for (let i = 0; i < 3; i++) {
+          const w = 0.4 + Math.random() * 0.4;
+          const tx = -1.2 + i * 0.9;
+          const txt = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.012), inkMat);
+          txt.position.set(tx, 2.2, roomCZ - roomD/2 + 0.115);
+          scene.add(txt);
+        }
+        // 그래프 라인 (대각선)
+        const graphMat = Toon({color: 0xcc2233});
+        for (let i = 0; i < 5; i++) {
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.015, 0.012), graphMat);
+          seg.position.set(-0.9 + i * 0.22, 1.5 + i * 0.05, roomCZ - roomD/2 + 0.115);
+          seg.rotation.z = Math.atan2(0.05, 0.22);
+          scene.add(seg);
+        }
+        // 마커 트레이 (보드 아래)
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 0.08), Toon({color: 0x2a2a2a}));
+        tray.position.set(0, 1.05, roomCZ - roomD/2 + 0.13);
+        scene.add(tray);
+        // 마커 ×2
+        const m1 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.13, 10), Toon({color: 0x222222}));
+        m1.rotation.z = Math.PI / 2;
+        m1.position.set(-0.5, 1.07, roomCZ - roomD/2 + 0.18);
+        scene.add(m1);
+        const m2 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.13, 10), Toon({color: 0xcc2233}));
+        m2.rotation.z = Math.PI / 2;
+        m2.position.set(0.6, 1.07, roomCZ - roomD/2 + 0.18);
+        scene.add(m2);
+      }
+      if (sit.ceilingLight) {
+        // 천장 형광등 그리드 (긴 흰 박스 ×2)
+        const lightMat = new THREE.MeshBasicMaterial({color: 0xffffff});
+        const fluorescent1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.25), lightMat);
+        fluorescent1.position.set(-1.2, roomH - 0.05, roomCZ);
+        scene.add(fluorescent1);
+        const fluorescent2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.25), lightMat);
+        fluorescent2.position.set(1.2, roomH - 0.05, roomCZ);
+        scene.add(fluorescent2);
+        // 형광등 frame (어두운 회색)
+        const frameMat = Toon({color: 0x4a4a4a});
+        const f1Frame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.32), frameMat);
+        f1Frame.position.set(-1.2, roomH - 0.04, roomCZ);
+        scene.add(f1Frame);
+        const f2Frame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.32), frameMat);
+        f2Frame.position.set(1.2, roomH - 0.04, roomCZ);
+        scene.add(f2Frame);
+      }
+      if (sit.plants) {
+        // 모서리 화분 ×2 (좌우 뒤편)
+        for (const x of [-roomW/2 + 0.5, roomW/2 - 0.5]) {
+          const potMat = Toon({color: 0x553322});
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.32, 14), potMat);
+          pot.position.set(x, 0.16, roomCZ - roomD/2 + 0.5);
+          pot.castShadow = true;
+          scene.add(pot);
+          // 식물 잎 (큰 sphere 여러 개)
+          const leafMat = Toon({color: 0x3a7a30});
+          for (let i = 0; i < 5; i++) {
+            const ang = (i / 5) * Math.PI * 2;
+            const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), leafMat);
+            leaf.position.set(
+              x + Math.cos(ang) * 0.12,
+              0.5 + Math.sin(i) * 0.08,
+              roomCZ - roomD/2 + 0.5 + Math.sin(ang) * 0.12
+            );
+            leaf.scale.set(1.2, 0.7, 1.2);
+            scene.add(leaf);
+          }
+        }
+      }
+
+      // ===== 라멘: 노렌(천막) + 빨간 등롱 + 메뉴 칠판 =====
+      if (sit.noren) {
+        // 카운터 위쪽 빨간 천 (가게 입구 노렌 흉내)
+        const norenMat = Toon({color: 0xb02020});
+        const norenBack = new THREE.Mesh(new THREE.BoxGeometry(roomW * 0.9, 0.55, 0.04), norenMat);
+        norenBack.position.set(0, 2.55, roomCZ - roomD/2 + 0.12);
+        scene.add(norenBack);
+        // 노렌 슬릿 (3개) — 중간 흰 줄
+        const slitMat = Toon({color: 0xfdf6e3});
+        for (let i = -2; i <= 2; i++) {
+          const slit = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.55, 0.045), slitMat);
+          slit.position.set(i * 1.0, 2.55, roomCZ - roomD/2 + 0.13);
+          scene.add(slit);
+        }
+        // 노렌 위 검은 글자 흉내 (큰 검은 박스)
+        const nameMat = Toon({color: 0x1a1a1a});
+        for (let i = 0; i < 3; i++) {
+          const ch = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 0.012), nameMat);
+          ch.position.set(-0.4 + i * 0.4, 2.55, roomCZ - roomD/2 + 0.14);
+          scene.add(ch);
+        }
+      }
+      if (sit.lanterns) {
+        // 빨간 등롱 ×2 (좌우 천장에 매달림)
+        for (const x of [-2.5, 2.5]) {
+          // 끈
+          const cord = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.02), Toon({color: 0x2a1010}));
+          cord.position.set(x, roomH - 0.25, roomCZ + 0.5);
+          scene.add(cord);
+          // 등롱 본체
+          const lantBody = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), Toon({color: 0xc02020}));
+          lantBody.scale.set(1, 0.85, 1);
+          lantBody.position.set(x, roomH - 0.7, roomCZ + 0.5);
+          scene.add(lantBody);
+          // 위/아래 검은 줄
+          const ringMat = Toon({color: 0x1a1010});
+          const topRing = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12), ringMat);
+          topRing.position.set(x, roomH - 0.45, roomCZ + 0.5);
+          scene.add(topRing);
+          const botRing = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12), ringMat);
+          botRing.position.set(x, roomH - 0.95, roomCZ + 0.5);
+          scene.add(botRing);
+          // 글자 (검은 세로 라인)
+          for (let i = 0; i < 2; i++) {
+            const ch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.015), ringMat);
+            ch.position.set(x, roomH - 0.6 - i * 0.18, roomCZ + 0.78);
+            scene.add(ch);
+          }
+        }
+      }
+      if (sit.menuBoard) {
+        // 벽 메뉴 칠판 (나무 프레임 + 검은 표면)
+        const frameMat = Toon({color: 0x6b3a18});
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 0.05), frameMat);
+        frame.position.set(0, 1.6, roomCZ - roomD/2 + 0.08);
+        scene.add(frame);
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.95, 0.025), Toon({color: 0x1a1a1a}));
+        board.position.set(0, 1.6, roomCZ - roomD/2 + 0.10);
+        scene.add(board);
+        // 흰색 분필 메뉴 줄들 (3줄)
+        const chalkMat = Toon({color: 0xfff8e0});
+        const lengths = [1.5, 1.2, 1.4];
+        lengths.forEach((w, i) => {
+          const line = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.012), chalkMat);
+          line.position.set(-0.05, 1.85 - i * 0.28, roomCZ - roomD/2 + 0.115);
+          scene.add(line);
+          // 가격 (오른쪽 작은 박스)
+          const price = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.012), Toon({color: 0xffeb70}));
+          price.position.set(0.78, 1.85 - i * 0.28, roomCZ - roomD/2 + 0.115);
+          scene.add(price);
+        });
+      }
+
+      const sideWallGeo = new THREE.BoxGeometry(0.1, roomH, roomD);
+      const leftWall = new THREE.Mesh(sideWallGeo, wallMat);
+      leftWall.position.set(-roomW/2, roomH/2, roomCZ);
+      leftWall.receiveShadow = true;
+      scene.add(leftWall);
+      const rightWall = new THREE.Mesh(sideWallGeo, wallMat);
+      rightWall.position.set(roomW/2, roomH/2, roomCZ);
+      rightWall.receiveShadow = true;
+      scene.add(rightWall);
+
+      // 앞벽: 카메라 너머에 두어 보이지 않게 (물건이 카메라 쪽으로 날아가도 튕김)
+      const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.1), wallMat);
+      frontWall.position.set(0, roomH/2, roomCZ + roomD/2);
+      frontWall.receiveShadow = true;
+      scene.add(frontWall);
+
+      // 천장: 시각적으로 숨김 (답답함 제거), 물리 충돌만 유지
+      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.1, roomD), wallMat);
+      ceiling.position.set(0, roomH, roomCZ);
+      ceiling.visible = false;
+      scene.add(ceiling);
+
+      // 물리 벽: 두껍게 + 모서리 겹치게 → 터널링 방지
+      const wt = 1.0;
+      const wallBodies = [
+        // 뒷벽 (z 음수)
+        {shape: new CANNON.Box(new CANNON.Vec3(roomW/2 + wt, roomH/2 + wt, wt/2)), pos: [0, roomH/2, roomCZ - roomD/2 - wt/2 + 0.05]},
+        // 앞벽 (z 양수)
+        {shape: new CANNON.Box(new CANNON.Vec3(roomW/2 + wt, roomH/2 + wt, wt/2)), pos: [0, roomH/2, roomCZ + roomD/2 + wt/2 - 0.05]},
+        // 좌측벽
+        {shape: new CANNON.Box(new CANNON.Vec3(wt/2, roomH/2 + wt, roomD/2 + wt)), pos: [-roomW/2 - wt/2 + 0.05, roomH/2, roomCZ]},
+        // 우측벽
+        {shape: new CANNON.Box(new CANNON.Vec3(wt/2, roomH/2 + wt, roomD/2 + wt)), pos: [roomW/2 + wt/2 - 0.05, roomH/2, roomCZ]},
+        // 천장
+        {shape: new CANNON.Box(new CANNON.Vec3(roomW/2 + wt, wt/2, roomD/2 + wt)), pos: [0, roomH + wt/2 - 0.05, roomCZ]}
+      ];
+      wallBodies.forEach(w => {
+        const b = new CANNON.Body({mass: 0, shape: w.shape});
+        b.position.set(...w.pos);
+        world.addBody(b);
+      });
+
+      // 플레이어 얼굴 (phase 5 클로즈업용, 평소엔 숨김)
+      playerFace = createPlayerFace(new THREE.Vector3(0, 1.4, 1.0));
+      scene.add(playerFace);
+
+      // 플레이어 캐릭터 (3인칭, 책상 뒤엎는 본체) — buildup 동안 숨김, triggerFlip부터 등장
+      playerChar = createPlayerCharacter(new THREE.Vector3(0, 0, 0.5));
+      playerChar.visible = false;
+      scene.add(playerChar);
+
+      // 식탁: roundTable=둥근 식탁, desk=회의용 책상, 그 외=직사각 카운터(라멘)
+      const tableGroup = new THREE.Group();
+      const tMat = Toon({color: sit.tableColor, roughness: 0.45, metalness: 0.05});
+      const legMat = Toon({color: 0x3b1f0c, roughness: 0.7});
+
+      // group origin을 윗판 중심으로 두어 회전 축이 정확하도록
+      const tableTopY = (sit.roundTable || sit.desk || sit.counter) ? 0.75 : 0.4;
+      if (sit.roundTable) {
+        const topGeo = new THREE.CylinderGeometry(1.35, 1.35, 0.1, 32);
+        const top = new THREE.Mesh(topGeo, tMat);
+        top.position.y = 0;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        tableGroup.add(top);
+        const legGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.7, 16);
+        const leg = new THREE.Mesh(legGeo, legMat);
+        leg.position.y = -0.4;
+        leg.castShadow = true;
+        tableGroup.add(leg);
+        const baseGeo = new THREE.CylinderGeometry(0.45, 0.5, 0.06, 16);
+        const base = new THREE.Mesh(baseGeo, legMat);
+        base.position.y = -0.72;
+        tableGroup.add(base);
+      } else if (sit.desk) {
+        // 회의용 책상: 다크 우드 톱 + 메탈 다리 + 보강대
+        const deskTopMat = Toon({color: sit.tableColor, roughness: 0.35, metalness: 0.15});
+        const topGeo = new THREE.BoxGeometry(2.6, 0.06, 1.5);
+        const top = new THREE.Mesh(topGeo, deskTopMat);
+        top.position.y = 0;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        tableGroup.add(top);
+
+        // 가장자리 베벨 림 (살짝 어두운 마감)
+        const rimMat = Toon({color: 0x141414, roughness: 0.4, metalness: 0.4});
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.018, 1.52), rimMat);
+        rim.position.y = -0.04;
+        tableGroup.add(rim);
+
+        // 4개 메탈 다리 (사각형 단면, 모서리 안쪽)
+        const legMatMetal = Toon({color: 0x6a7078, roughness: 0.3, metalness: 0.85});
+        const legGeo2 = new THREE.BoxGeometry(0.08, 0.7, 0.08);
+        const legPositions = [
+          [-1.2, -0.4, -0.62],
+          [ 1.2, -0.4, -0.62],
+          [-1.2, -0.4,  0.62],
+          [ 1.2, -0.4,  0.62]
+        ];
+        legPositions.forEach(([x, y, z]) => {
+          const leg = new THREE.Mesh(legGeo2, legMatMetal);
+          leg.position.set(x, y, z);
+          leg.castShadow = true;
+          tableGroup.add(leg);
+        });
+
+        // 좌/우 다리 사이 세로 보강대 (앞-뒤)
+        const stretcherSide = new THREE.BoxGeometry(0.05, 0.04, 1.18);
+        const sLeft = new THREE.Mesh(stretcherSide, legMatMetal);
+        sLeft.position.set(-1.2, -0.62, 0);
+        tableGroup.add(sLeft);
+        const sRight = new THREE.Mesh(stretcherSide, legMatMetal);
+        sRight.position.set(1.2, -0.62, 0);
+        tableGroup.add(sRight);
+
+        // 뒷쪽 가로 보강대 (좌-우, 시각적 디테일)
+        const stretcherBack = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.04, 0.05), legMatMetal);
+        stretcherBack.position.set(0, -0.62, -0.62);
+        tableGroup.add(stretcherBack);
+
+        // 케이블 그로멧 (작은 디테일)
+        const grommet = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.014, 14), Toon({color: 0x0a0a0a, roughness: 0.5, metalness: 0.6}));
+        grommet.position.set(-0.6, 0.034, -0.55);
+        tableGroup.add(grommet);
+      } else if (sit.counter) {
+        // 라멘집 카운터: 두꺼운 우드 상판 + 우드 cabinet base + 디테일
+        const counterTopMat = Toon({color: sit.tableColor});
+        const top = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 1.2), counterTopMat);
+        top.position.y = 0;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        tableGroup.add(top);
+
+        // 우드 cabinet 베이스
+        const baseMat = Toon({color: 0x6b3a18});
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.62, 1.0), baseMat);
+        base.position.y = -0.4;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        tableGroup.add(base);
+
+        // 앞면 가로 라인 디테일 (카메라쪽 z+)
+        const trimMat = Toon({color: 0x3a1e0c});
+        const line1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.025, 0.03), trimMat);
+        line1.position.set(0, -0.18, 0.51);
+        tableGroup.add(line1);
+        const line2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.025, 0.03), trimMat);
+        line2.position.set(0, -0.55, 0.51);
+        tableGroup.add(line2);
+
+        // 발판 (kick plate)
+        const kick = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.04, 0.04), baseMat);
+        kick.position.set(0, -0.71, 0.52);
+        tableGroup.add(kick);
+
+        // 좌우 우드 트림
+        const sideTrimL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 1.0), trimMat);
+        sideTrimL.position.set(-1.2, -0.4, 0);
+        tableGroup.add(sideTrimL);
+        const sideTrimR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 1.0), trimMat);
+        sideTrimR.position.set(1.2, -0.4, 0);
+        tableGroup.add(sideTrimR);
+      } else {
+        const topGeo = new THREE.BoxGeometry(2.5, 0.8, 1.5);
+        const top = new THREE.Mesh(topGeo, tMat);
+        top.position.y = -0.35;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        tableGroup.add(top);
+      }
+
+      // 책상 외곽선 (포트나이트풍)
+      addOutline(tableGroup, 1.025);
+
+      tableGroup.position.set(0, tableTopY, -1);
+      scene.add(tableGroup);
+      gameObjects.table = tableGroup;
+
+      const tShape = sit.roundTable
+        ? new CANNON.Box(new CANNON.Vec3(1.3, 0.05, 1.3))
+        : (sit.desk
+            ? new CANNON.Box(new CANNON.Vec3(1.3, 0.05, 0.75))
+            : (sit.counter
+                ? new CANNON.Box(new CANNON.Vec3(1.25, 0.05, 0.6))
+                : new CANNON.Box(new CANNON.Vec3(1.25, 0.4, 0.75))));
+      tableBody = new CANNON.Body({mass: 0, shape: tShape});
+      tableBody.position.set(0, tableTopY, -1);
+      tableBody._launched = false;
+      world.addBody(tableBody);
+
+      sit.items.forEach(item => {
+        const obj = createItem(item.type, new THREE.Vector3(...item.pos), item.color);
+        scene.add(obj.mesh);
+        gameObjects.items.push(obj);
+      });
+
+      // 책상 가장자리에서 ≥3.0m 떨어진 위치 (anger 74~79% 시 NPC 안 맞도록)
+      const npcPositions = [
+        [-2.0, 0, -4.8],
+        [ 2.0, 0, -4.8],
+        [ 0,   0, -5.2],
+        [-3.6, 0, -3.8],
+        [ 3.6, 0, -3.8],
+        [ 1.5, 0, -5.5]
+      ];
+
+      for (let i = 0; i < sit.npcs; i++) {
+        const opts = (sit.npcDetails && sit.npcDetails[i]) || {};
+        // walkPath이 있으면 시작 위치를 path[0]으로 (시각/물리 일치)
+        let startPos = npcPositions[i];
+        if (opts.walkPath) {
+          startPos = [opts.walkPath[0][0], 0, opts.walkPath[0][1]];
+        }
+        const npc = createNPC(new THREE.Vector3(...startPos), opts);
+        scene.add(npc);
+        gameObjects.npcs.push(npc);
+
+        const npcShape = new CANNON.Sphere(0.55);
+        const npcBody = new CANNON.Body({mass: 0, shape: npcShape});
+        // 사전 버그: copy(array)는 .x/.y/.z가 없어 position이 undefined로 남음 → 충돌 감지 불능
+        npcBody.position.set(startPos[0], startPos[1] + 0.7, startPos[2]);
+        world.addBody(npcBody);
+        gameObjects.npcBodies.push({body: npcBody, hit: false, hitCount: 0, lastHitAt: 0, totalDamage: 0, mesh: npc});
+      }
+
+      const floorShape = new CANNON.Plane();
+      const floorBody = new CANNON.Body({mass: 0, shape: floorShape});
+      floorBody.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -Math.PI / 2);
+      world.addBody(floorBody);
+    }
+
+    function showTutorial(onClose) {
+      const overlay = document.createElement('div');
+      overlay.className = 'tutorial-overlay';
+      overlay.id = 'tutorial-overlay';
+      overlay.innerHTML = `
+        <div class="tutorial-modal">
+          <div class="tutorial-title">🍽️ 게임 방법</div>
+          <div class="tutorial-step">
+            <div class="tutorial-step-icon">1️⃣</div>
+            <div class="tutorial-step-text">상황을 고르고 <strong>시작하기</strong> — 가족, 결혼식, 회사… 어디서든 뒤엎을 수 있다.</div>
+          </div>
+          <div class="tutorial-step">
+            <div class="tutorial-step-icon">👆</div>
+            <div class="tutorial-step-text">화면을 <strong>탭</strong>하여 분노를 +5%씩 쌓는다 (가만히 있으면 1%/초씩 감소).</div>
+          </div>
+          <div class="tutorial-step">
+            <div class="tutorial-step-icon">⬆️</div>
+            <div class="tutorial-step-text">분노가 차오르면 화면을 <strong>위로 스와이프</strong> — 식탁이 날아간다.</div>
+          </div>
+          <div class="tutorial-step">
+            <div class="tutorial-step-icon">🔥</div>
+            <div class="tutorial-step-text">물건이 <strong>연속으로 떨어지면 콤보</strong>! 최대 ×5.0배까지 점수가 곱해진다.</div>
+          </div>
+          <div class="tutorial-step">
+            <div class="tutorial-step-icon">⚠️</div>
+            <div class="tutorial-step-text">NPC를 맞히면 <strong>손해배상</strong>이 차감된다. 안 다치게 클리어해도 도전과제!</div>
+          </div>
+          <button class="btn tutorial-close" id="tutorial-close-btn">시작!</button>
+        </div>
+      `;
+      document.getElementById('ui-container').appendChild(overlay);
+      document.getElementById('tutorial-close-btn').onclick = () => {
+        overlay.remove();
+        if (onClose) onClose();
+      };
+    }
+
+    function createMenuUI() {
+      const store = loadStore();
+      const panel = document.createElement('div');
+      panel.id = 'menu-panel';
+      panel.className = 'ui-panel';
+      panel.innerHTML = '<button class="help-link" id="help-btn" title="게임 방법">?</button><div class="menu-title">밥상뒤엎기 3D</div><div class="situation-cards" id="cards"></div><button class="btn" id="start-btn" disabled>시작하기</button>';
+
+      document.getElementById('ui-container').innerHTML = '<div class="vignette" id="vignette"></div>';
+      document.getElementById('ui-container').appendChild(panel);
+
+      camera.position.set(0, 1.2, 2.5);
+
+      const cards = document.getElementById('cards');
+      Object.entries(Situations).forEach(([key, sit]) => {
+        const card = document.createElement('div');
+        card.className = 'situation-card';
+        const best = store.bests[key];
+        const badge = best
+          ? `<span class="best-badge">🏆 ${best.grade} · ₩${best.score.toLocaleString()}</span>`
+          : '<span class="best-badge empty">기록 없음</span>';
+        card.innerHTML = `<div class="situation-emoji">${sit.emoji}</div><div class="situation-name">${sit.name}</div><div class="situation-desc">${sit.desc}</div>${badge}`;
+        card.onclick = () => {
+          document.querySelectorAll('.situation-card').forEach(c => c.classList.remove('selected'));
+          card.classList.add('selected');
+          GameState.selectedSituation = key;
+          document.getElementById('start-btn').disabled = false;
+        };
+        cards.appendChild(card);
+      });
+
+      document.getElementById('help-btn').onclick = () => showTutorial();
+
+      document.getElementById('start-btn').onclick = () => {
+        if (GameState.selectedSituation) {
+          document.getElementById('menu-panel').style.display = 'none';
+          setupScene(GameState.selectedSituation);
+          GameState.scene = 'buildup';
+          GameState.angerLevel = 0;
+          GameState.gameStartTime = Date.now();
+          GameState.score = 0;
+          GameState.npcHitCount = 0;
+          GameState.npcDamageTotal = 0;
+          GameState.maxDistance = 0;
+
+          const bPanel = document.createElement('div');
+          bPanel.id = 'buildup-panel';
+          bPanel.className = 'ui-panel';
+          bPanel.innerHTML = '<div class="buildup-label">분노도 (20초 안에)</div><div class="buildup-gauge"><div class="buildup-gauge-fill" id="gauge"></div></div><div class="buildup-percent" id="anger">0%</div><div class="buildup-hint">👆 탭 +5% · ⬇️ 가만히 있으면 1%/초 감소 · ⬆️ 위로 스와이프 = 뒤엎기</div>';
+          document.getElementById('ui-container').appendChild(bPanel);
+        }
+      };
+
+      // 첫 실행 시 튜토리얼 자동 표시
+      if (!store.tutorialSeen) {
+        showTutorial(() => {
+          const s = loadStore();
+          s.tutorialSeen = true;
+          saveStore(s);
+        });
+      }
+    }
+
+    function getGrade(s) {
+      if(s >= 30000000) return 'S+';
+      if(s >= 15000000) return 'S';
+      if(s >= 8000000)  return 'A+';
+      if(s >= 4000000)  return 'A';
+      if(s >= 2000000)  return 'B';
+      if(s >= 800000)   return 'C';
+      return 'D';
+    }
+
+    function createResultUI() {
+      const panel = document.createElement('div');
+      panel.id = 'result-panel';
+      panel.className = 'ui-panel';
+      const grade = getGrade(GameState.score);
+      const damage = GameState.npcDamageTotal || 0;
+      const sitKey = GameState.selectedSituation;
+
+      // 영구 저장
+      const store = loadStore();
+      store.totalGames = (store.totalGames || 0) + 1;
+      store.played[sitKey] = (store.played[sitKey] || 0) + 1;
+      const prevBest = store.bests[sitKey];
+      const isNewRecord = !prevBest || GameState.score > prevBest.score;
+      if (isNewRecord) {
+        store.bests[sitKey] = {
+          score: GameState.score,
+          grade,
+          maxDistance: +GameState.maxDistance.toFixed(2),
+          maxCombo: GameState.maxCombo,
+          date: Date.now()
+        };
+      }
+      const snapshot = {
+        grade,
+        score: GameState.score,
+        npcHitCount: GameState.npcHitCount,
+        npcDamageTotal: damage,
+        maxDistance: GameState.maxDistance,
+        maxCombo: GameState.maxCombo,
+        totalItems: gameObjects.items.length
+      };
+      const newAchs = evaluateAchievements(snapshot, store);
+      saveStore(store);
+
+      const damageRow = damage > 0
+        ? `<div class="stat-row"><span>손해배상</span><span style="color:#cc3333">-₩${damage.toLocaleString()}</span></div>`
+        : '';
+      const newRecordBadge = isNewRecord && prevBest ? '<span class="new-record">🎉 NEW</span>' : '';
+      const firstRecordBadge = isNewRecord && !prevBest ? '<span class="new-record">⭐ FIRST</span>' : '';
+      const comboRow = GameState.maxCombo >= 2
+        ? `<div class="stat-row"><span>최대 콤보</span><span style="color:#ff6b00;font-weight:700">${GameState.maxCombo} COMBO</span></div>`
+        : '';
+      const prevBestRow = prevBest && !isNewRecord
+        ? `<div class="stat-row"><span>이전 최고</span><span style="color:#0064FF">${prevBest.grade} · ₩${prevBest.score.toLocaleString()}</span></div>`
+        : '';
+
+      panel.innerHTML = `
+        <div class="result-grade">${grade}${newRecordBadge}${firstRecordBadge}</div>
+        <div class="result-score">₩${GameState.score.toLocaleString()}</div>
+        <div class="result-stats">
+          <div class="stat-row"><span>최대 거리</span><span>${GameState.maxDistance.toFixed(1)}m</span></div>
+          ${comboRow}
+          <div class="stat-row"><span>날린 물건</span><span>${gameObjects.items.length}개</span></div>
+          <div class="stat-row"><span>맞춘 NPC</span><span>${GameState.npcHitCount}명</span></div>
+          ${damageRow}
+          ${prevBestRow}
+        </div>
+        <div class="result-buttons">
+          <button class="btn" id="retry">다시하기</button>
+          <button class="btn" id="menu">메뉴</button>
+        </div>
+      `;
+
+      document.getElementById('ui-container').innerHTML = '<div class="vignette" id="vignette"></div>';
+      document.getElementById('ui-container').appendChild(panel);
+
+      document.getElementById('retry').onclick = () => {GameState.scene = 'menu'; createMenuUI();};
+      document.getElementById('menu').onclick = () => {GameState.scene = 'menu'; createMenuUI();};
+
+      // 신기록 효과음
+      if (isNewRecord) {
+        playTone(660, 0.15, 'sine', 0.1);
+        setTimeout(() => playTone(880, 0.15, 'sine', 0.09), 120);
+        setTimeout(() => playTone(1320, 0.4, 'sine', 0.08), 260);
+      }
+
+      // 도전과제 토스트 (잠시 후 시작)
+      if (newAchs.length > 0) {
+        setTimeout(() => showAchievementToasts(newAchs), 900);
+      }
+    }
+
+    let pressStart = {x: 0, y: 0, time: 0};
+    let isPressing = false;
+
+    function handlePressStart(x, y) {
+      if (GameState.scene !== 'buildup' || tableFlipped) return;
+      isPressing = true;
+      pressStart = {x, y, time: Date.now()};
+    }
+
+    function handlePressEnd(x, y) {
+      if (!isPressing || GameState.scene !== 'buildup' || tableFlipped) {
+        isPressing = false;
+        return;
+      }
+      isPressing = false;
+
+      const deltaX = x - pressStart.x;
+      const deltaY = y - pressStart.y;
+      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+      const elapsedMs = Date.now() - pressStart.time;
+
+      if (distance < 30) {
+        GameState.angerLevel = Math.min(100, GameState.angerLevel + 5);
+        const pitch = 250 + GameState.angerLevel * 8;
+        playTone(pitch, 0.06, 'square', 0.08);
+      } else if (deltaY < -60 && Math.abs(deltaX) < 250) {
+        triggerFlip();
+      }
+    }
+
+    canvas.onmousedown = (e) => handlePressStart(e.clientX, e.clientY);
+    canvas.onmouseup = (e) => handlePressEnd(e.clientX, e.clientY);
+    canvas.onmouseleave = () => { isPressing = false; };
+
+    canvas.ontouchstart = (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        handlePressStart(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+    canvas.ontouchend = (e) => {
+      if (e.changedTouches.length > 0) {
+        e.preventDefault();
+        handlePressEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }
+    };
+    canvas.ontouchcancel = () => { isPressing = false; };
+
+    function triggerFlip() {
+      if (tableFlipped || GameState.scene !== 'buildup') return;
+      GameState.scene = 'finale';
+      const bp = document.getElementById('buildup-panel');
+      if (bp) bp.style.display = 'none';
+      flashScreen('rgba(255,30,30,0.7)', 350);
+      impactFrameUntil = Date.now() + 80;
+      timeScale = 0.4;
+      playNoise(0.6, 0.4, 400);
+      playTone(60, 0.5, 'sawtooth', 0.2);
+      GameState.shake = 0.15;
+
+      // NPC 분노 느낌표 + 놀란 눈 표시 (스와이프 순간 등장)
+      gameObjects.npcs.forEach(npc => {
+        if (npc.userData.angerMark) npc.userData.angerMark.forEach(m => m.visible = true);
+        if (npc.userData.calmEyes) npc.userData.calmEyes.forEach(m => m.visible = false);
+        if (npc.userData.surpriseEyes) npc.userData.surpriseEyes.forEach(m => m.visible = true);
+      });
+    }
+
+    let tableFlipped = false;
+    let tableFlipStart = null;
+    const tableFlipDuration = 1.0;
+    const buildupDuration = 20;
+    let lastFrameTime = Date.now();
+    let timeScale = 1.0;
+    let impactFrameUntil = 0;
+    let trackingTarget = null;
+    let particles = [];
+    let audioCtx = null;
+    let replayData = [];
+    let finalePhase = 0;
+    let finalePhaseStart = 0;
+    const finalePhaseDur = [3.0, 2.5, 2.5, 2.5, 5.0, 2.5, 4.0];
+    const FREEZE_REPLAY_TIME = 0.85;
+    let playerFace = null;
+    let playerChar = null;
+    const defaultFov = 75;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const _now = Date.now();
+      const realDt = Math.min(0.1, (_now - lastFrameTime) / 1000);
+      lastFrameTime = _now;
+
+      // 임팩트 프레임 동안은 정지, 그 후 슬로우모션 → 정상속도로 복귀
+      const frozen = _now < impactFrameUntil;
+      if (!frozen) {
+        timeScale = Math.min(1.0, timeScale + realDt * 1.2);
+      }
+      const dt = frozen ? 0 : realDt * timeScale;
+
+      // substep으로 fast-moving 물체 터널링 방지
+      if (!frozen) world.step(1/120 * timeScale, realDt, 4);
+
+      // 파티클 업데이트
+      particles = particles.filter(p => {
+        p.life -= realDt;
+        if (p.life <= 0) { scene.remove(p.mesh); return false; }
+        if (!frozen) {
+          p.vel.y -= 9.8 * dt;
+          p.mesh.position.x += p.vel.x * dt;
+          p.mesh.position.y += p.vel.y * dt;
+          p.mesh.position.z += p.vel.z * dt;
+          p.mesh.rotation.x += p.angVel.x * dt;
+          p.mesh.rotation.y += p.angVel.y * dt;
+          p.mesh.rotation.z += p.angVel.z * dt;
+          if (p.mesh.position.y < 0) { p.mesh.position.y = 0; p.vel.y *= -0.4; p.vel.x *= 0.7; p.vel.z *= 0.7; }
+        }
+        p.mesh.material.opacity = Math.min(1, p.life / 1.5);
+        p.mesh.material.transparent = true;
+        return true;
+      });
+
+      gameObjects.items.forEach((obj, i) => {
+        obj.mesh.position.copy(obj.body.position);
+        obj.mesh.quaternion.copy(obj.body.quaternion);
+
+        const dist = obj.mesh.position.distanceTo(gameObjects.table.position);
+        if(dist > GameState.maxDistance) GameState.maxDistance = dist;
+      });
+
+      if (GameState.scene === 'buildup') {
+        const elapsed = (Date.now() - GameState.gameStartTime) / 1000;
+        const gauge = document.getElementById('gauge');
+        const anger = document.getElementById('anger');
+        const vignette = document.getElementById('vignette');
+
+        // ===== NPC idle 또는 walking 애니메이션 =====
+        const tNow = elapsed;
+        gameObjects.npcs.forEach((npc, i) => {
+          const phase = npc.userData.idlePhase || 0;
+          const base = npc.userData.basePos;
+          if (!base) return;
+          const inQuip = Date.now() < (npc.userData.quipUntil || 0);
+          const quipBoost = inQuip ? 1 : 0;
+
+          if (npc.userData.walkPath) {
+            // ----- 이동 NPC: 두 점 사이 ping-pong + 걸음마 cycle -----
+            const path = npc.userData.walkPath;
+            const sp = npc.userData.walkSpeed || 0.5;
+            const dx = path[1][0] - path[0][0];
+            const dz = path[1][1] - path[0][1];
+            const totalDist = Math.hypot(dx, dz);
+            const period = (totalDist / sp) * 2;  // 왕복 시간
+            const t01 = (tNow / period) % 1;
+            const t = t01 < 0.5 ? t01 * 2 : 2 - t01 * 2;  // 0→1→0 ping-pong
+            const x = path[0][0] + dx * t;
+            const z = path[0][1] + dz * t;
+            const stepCycle = Math.abs(Math.sin(tNow * 5));
+            const stepBob = stepCycle * 0.05;
+            npc.position.x = x;
+            npc.position.z = z;
+            npc.position.y = stepBob + quipBoost * 0.08 * Math.sin(tNow * 22);
+            // 진행 방향 살짝만 기울임 (얼굴은 정면 유지 — 카툰 얼굴 가시성 우선)
+            const goingForward = t01 < 0.5;
+            const lean = Math.sign(dx) * (goingForward ? 0.25 : -0.25);
+            npc.rotation.y = lean;
+            // 걸음마 좌우 흔들림 + quip 강조
+            npc.rotation.z = Math.sin(tNow * 5) * 0.06 + quipBoost * 0.12 * Math.sin(tNow * 30);
+            // 물리 body 동기 (충돌 감지에 일관)
+            const bodyEntry = gameObjects.npcBodies[i];
+            if (bodyEntry) {
+              bodyEntry.body.position.x = x;
+              bodyEntry.body.position.z = z;
+            }
+          } else {
+            // ----- 정지 NPC: 호흡 + 좌우 흔들림 -----
+            const breath = Math.sin(tNow * 1.5 + phase) * 0.025;
+            const sway = Math.sin(tNow * 0.9 + phase + 1.2) * 0.04;
+            npc.position.y = base.y + breath + quipBoost * 0.08 * Math.sin(tNow * 22);
+            npc.rotation.z = sway + quipBoost * 0.12 * Math.sin(tNow * 30);
+          }
+        });
+
+        // ===== NPC 자극 (4~6초마다 랜덤 NPC 말풍선 + 분노 +2%) =====
+        if (!GameState._nextQuipAt) GameState._nextQuipAt = _now + 2200 + Math.random() * 1500;
+        if (_now >= GameState._nextQuipAt) {
+          const sit = Situations[GameState.selectedSituation];
+          if (sit && sit.quips && sit.quips.length && gameObjects.npcs.length) {
+            const idx = Math.floor(Math.random() * gameObjects.npcs.length);
+            const msg = sit.quips[Math.floor(Math.random() * sit.quips.length)];
+            spawnNpcQuip(idx, msg);
+            GameState.angerLevel = Math.min(100, GameState.angerLevel + 2);
+          }
+          GameState._nextQuipAt = _now + 3500 + Math.random() * 2200;
+        }
+
+        // 시간에 따른 분노도 자연 감소 (1%/초)
+        GameState.angerLevel = Math.max(0, GameState.angerLevel - dt * 1.0);
+
+        if(gauge && anger) {
+          const displayAnger = Math.floor(GameState.angerLevel);
+          gauge.style.width = displayAnger + '%';
+          anger.textContent = displayAnger + '%';
+
+          if(GameState.angerLevel >= 80) {
+            vignette.classList.add('danger');
+            GameState.shake = 0.02;
+            if (!GameState._dangerSoundUntil || _now > GameState._dangerSoundUntil) {
+              playTone(50 + Math.random() * 30, 0.4, 'sawtooth', 0.06);
+              GameState._dangerSoundUntil = _now + 350;
+            }
+          } else {
+            vignette.classList.remove('danger');
+            GameState.shake *= 0.95;
+          }
+
+          camera.position.x += (Math.random() - 0.5) * GameState.shake;
+          camera.position.y += (Math.random() - 0.5) * GameState.shake;
+        }
+
+        if(elapsed >= buildupDuration) {
+          if(!tableFlipped) {
+            const a = GameState.angerLevel / 100;
+            const force = 1 + Math.pow(a, 1.4) * 4;
+            const angVel = Math.pow(a, 1.4) * 3;
+            gameObjects.items.forEach(obj => {
+              if (obj.body.position.y > 0.6) {
+                const dir = new CANNON.Vec3(
+                  (Math.random() - 0.5) * force * 0.9,
+                  force * 0.4 + Math.random() * (force * 0.2),
+                  (Math.random() - 0.5) * force * 0.9
+                );
+                obj.body.applyImpulse(dir, obj.body.position);
+                clampVelocity(obj.body, 12);
+                obj.body.angularVelocity.set(
+                  (Math.random() - 0.5) * angVel,
+                  (Math.random() - 0.5) * angVel,
+                  (Math.random() - 0.5) * angVel
+                );
+              }
+            });
+            tableFlipped = true;
+          }
+          GameState.scene = 'finale';
+          document.getElementById('buildup-panel').style.display = 'none';
+        }
+      }
+
+      if(GameState.scene === 'finale') {
+        if(!tableFlipStart) {
+          tableFlipStart = Date.now();
+          finalePhase = 0;
+          finalePhaseStart = Date.now();
+          replayData = [];
+        }
+
+        const flipElapsed = (Date.now() - tableFlipStart) / 1000;
+        const phaseElapsed = (Date.now() - finalePhaseStart) / 1000;
+
+        // ===== Phase 0: 정면 라이브 + 슬로우 모션 (3초) =====
+        if (finalePhase === 0) {
+          const flipProgress = phaseElapsed / tableFlipDuration;
+          if(flipProgress <= 1 && !tableBody._launched) {
+            // 카메라쪽(앞쪽)으로 엎기 — rotation.x 음수 = NPC쪽 가장자리 들림 → 식탁이 NPC쪽으로 꽂힘
+            gameObjects.table.rotation.x = -flipProgress * Math.PI * 0.7;
+            gameObjects.table.position.z = -1 + flipProgress * 0.15;
+            gameObjects.table.position.y = 0.75 + flipProgress * 0.3;
+
+            if(flipProgress < 0.15 && !tableFlipped) {
+              const a = GameState.angerLevel / 100;
+              // 가파른 곡선: anger 79% 미만은 약함(NPC 안 맞음), anger 90%+ 강함
+              const force = 2.0 + Math.pow(a, 4) * 35;
+              const angVel = Math.pow(a, 4) * 27;
+              // 속도 캡 — anger 80% 미만은 안전(2 m/s), 80%+ 점진적 증가
+              const maxV = a < 0.80 ? 2 : 2 + Math.pow((a - 0.80) / 0.20, 1.5) * 20;
+              gameObjects.items.forEach(obj => {
+                if (obj.body.position.y > 0.6) {
+                  const dir = new CANNON.Vec3(
+                    (Math.random() - 0.5) * force * 0.9,
+                    force * 0.45 + Math.random() * (force * 0.25),
+                    -force * 0.5 - Math.random() * force * 0.4  // NPC쪽(z 음수)으로 던지기
+                  );
+                  obj.body.applyImpulse(dir, obj.body.position);
+                  clampVelocity(obj.body, maxV);
+                  obj.body.angularVelocity.set(
+                    (Math.random() - 0.5) * angVel,
+                    (Math.random() - 0.5) * angVel,
+                    (Math.random() - 0.5) * angVel
+                  );
+                }
+              });
+              tableFlipped = true;
+            }
+
+            // 회전 끝나는 시점에 식탁을 dynamic으로 launch
+            if (flipProgress > 0.85 && !tableBody._launched) {
+              tableBody._launched = true;
+              tableBody.mass = 4;
+              tableBody.type = CANNON.Body.DYNAMIC;
+              tableBody.updateMassProperties();
+              tableBody.position.copy(gameObjects.table.position);
+              tableBody.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), gameObjects.table.rotation.x);
+              const a = GameState.angerLevel / 100;
+              const tForce = 6 + Math.pow(a, 1.6) * 18;
+              tableBody.applyImpulse(new CANNON.Vec3(0, tForce * 0.55, -tForce * 0.6), new CANNON.Vec3(0, 0.05, 0));
+              tableBody.angularVelocity.set(-tForce * 0.4, 0, 0);
+            }
+          }
+
+          // 식탁 launched 후 body로 mesh 동기화
+          if (tableBody._launched) {
+            gameObjects.table.position.copy(tableBody.position);
+            gameObjects.table.quaternion.copy(tableBody.quaternion);
+          }
+
+          if (GameState.shake > 0.01) {
+            camera.position.x += (Math.random() - 0.5) * GameState.shake;
+            camera.position.y += (Math.random() - 0.5) * GameState.shake;
+            GameState.shake *= 0.92;
+          }
+
+          gameObjects.items.forEach(obj => {
+            if(obj.body.position.y < -2 && !obj.scoreDisplayed) {
+              obj.scoreDisplayed = true;
+              obj._distAtFall = obj.mesh.position.distanceTo(gameObjects.table.position);
+              obj.mesh.scale.set(0, 0, 0);
+            }
+            if (obj.body.position.y < 0.4 && !obj._impactSounded && phaseElapsed > 0.15) {
+              obj._impactSounded = true;
+              obj.fallTime = phaseElapsed;
+              spawnParticles(obj.mesh.position.clone(), obj.mesh.userData.color, 5);
+              playTone(200 + Math.random() * 400, 0.08, 'square', 0.05);
+            }
+          });
+
+          gameObjects.npcBodies.forEach(npcObj => {
+            gameObjects.items.forEach(item => {
+              const dist = item.body.position.distanceTo(npcObj.body.position);
+              const now = Date.now();
+              // 움직이는 아이템(임펄스 받은 것)만 NPC를 맞힌 것으로 카운트
+              const speed = item.body.velocity.length();
+              // 충돌 임계 1.2m + NPC당 0.4초 쿨다운 + 속도 임계 → 같은 NPC가 여러 번 맞고 데미지 누적
+              if(dist < 0.85 && speed > 1.0 && now - (npcObj.lastHitAt || 0) > 400) {
+                const isFirstHit = !npcObj.hit;
+                npcObj.hit = true;
+                npcObj.lastHitAt = now;
+                npcObj.hitCount = (npcObj.hitCount || 0) + 1;
+                if (isFirstHit) {
+                  npcObj.hitTime = now;          // 쓰러짐 애니메이션 기준점은 첫 hit
+                  GameState.npcHitCount++;        // "맞은 사람 수"는 NPC 단위
+                }
+                // 손해배상비: 그 물건의 damage 만큼 누적 차감
+                const info = getItemInfo(item.type);
+                npcObj.damageBy = item.type;
+                npcObj.damageAmount = (npcObj.damageAmount || 0) + info.damage;
+                npcObj.totalDamage = npcObj.damageAmount;
+                GameState.npcDamageTotal = (GameState.npcDamageTotal || 0) + info.damage;
+                // 데미지 오버레이 켜기 (animate에서 깜빡임 처리) — 매번 다시 켜서 깜빡임 갱신
+                if (npcObj.mesh.userData.damageOverlay) {
+                  npcObj.mesh.userData.damageOverlay.visible = true;
+                  npcObj.mesh.userData.damageOverlay.material.opacity = 0.65;
+                }
+                // 큰 충돌 효과: 와장창 + 둔탁한 퍽 + 신음
+                playCrash(1.2);
+                playNpcHit();
+                spawnDebris(npcObj.mesh.position.clone().add(new THREE.Vector3(0, 0.9, 0)), info.damage > 500000 ? 0xff4444 : 0xfdbcb4, 16, 1.3);
+                // 화면 살짝 흔들림
+                GameState.shake = Math.max(GameState.shake || 0, 0.08);
+                // 손해배상 팝업 (NPC 머리 위에) — 누적 시 살짝 우측으로 오프셋
+                const screenPos = new THREE.Vector3();
+                screenPos.copy(npcObj.mesh.position).add(new THREE.Vector3(0, 1.4, 0));
+                screenPos.project(camera);
+                const offsetX = ((npcObj.hitCount - 1) % 3) * 22;
+                const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth + offsetX;
+                const y = Math.max(50, Math.min(window.innerHeight - 100, (screenPos.y * -0.5 + 0.5) * window.innerHeight));
+                const el = document.createElement('div');
+                el.className = 'score-popup damage';
+                el.style.left = x + 'px';
+                el.style.top = y + 'px';
+                el.textContent = '-₩' + info.damage.toLocaleString();
+                document.getElementById('ui-container').appendChild(el);
+                setTimeout(() => el.remove(), 2200);
+              }
+            });
+            if (npcObj.hit && npcObj.hitTime) {
+              const t = (Date.now() - npcObj.hitTime) / 1000;
+              const fall = Math.min(1, t / 0.6);
+              npcObj.mesh.rotation.x = fall * Math.PI / 2 * 1.1;
+              npcObj.mesh.position.z = npcObj.body.position.z - fall * 0.5;
+              npcObj.mesh.position.y = -fall * 0.3;
+              // 빨간 깜빡임 (0.9초간, 0.08초 주기)
+              const overlay = npcObj.mesh.userData.damageOverlay;
+              if (overlay) {
+                if (t < 0.9) {
+                  overlay.visible = (Math.floor(t / 0.08) % 2 === 0);
+                  overlay.material.opacity = 0.65 - t * 0.4;
+                } else {
+                  overlay.visible = false;
+                }
+              }
+            } else if (!npcObj.hit) {
+              if (flipElapsed < 0.6) {
+                npcObj.mesh.position.y = Math.sin(flipElapsed * Math.PI / 0.6) * 0.15;
+                npcObj.mesh.rotation.z = Math.sin(flipElapsed * 20) * 0.15;
+              }
+            }
+          });
+
+          captureReplayFrame(phaseElapsed);
+          camera.position.set(0, 1.2, 2.5);  // 정면 라이브 (원래)
+
+          // ===== 플레이어 본체: phase 0 첫 1초 동안 팔 휘두르기 =====
+          if (playerChar) {
+            playerChar.visible = true;
+            const swingT = Math.min(1, phaseElapsed / 1.0);
+            // 0~0.4s: 팔 들어올림 (rotation -2.0 rad)
+            // 0.4s~0.8s: 책상 향해 휘두르기 (rotation +0.6 rad)
+            // 0.8s+: 자연스러운 홀드 자세
+            let armRot;
+            if (swingT < 0.4) {
+              armRot = -(swingT / 0.4) * 2.0;
+            } else if (swingT < 0.8) {
+              const u = (swingT - 0.4) / 0.4;
+              armRot = -2.0 + u * 2.6;
+            } else {
+              armRot = 0.6 - (swingT - 0.8) * 2.0;  // 천천히 다시 내림
+            }
+            if (playerChar.userData.armL) playerChar.userData.armL.rotation.x = armRot;
+            if (playerChar.userData.armR) playerChar.userData.armR.rotation.x = armRot;
+            // 몸도 살짝 앞으로 기울임 (분노)
+            playerChar.rotation.x = Math.min(0.18, swingT * 0.4);
+          }
+
+          if (phaseElapsed >= finalePhaseDur[0]) {
+            finalizeScoresAndCombos();
+            finalePhase = 1;
+            finalePhaseStart = Date.now();
+            playNoise(0.3, 0.25, 500);
+            playTone(80, 0.3, 'sawtooth', 0.13);
+          }
+        }
+        // ===== Phase 1~3: 리플레이 (정면, 우, 좌) =====
+        else if (finalePhase >= 1 && finalePhase <= 3) {
+          const phaseDur = finalePhaseDur[finalePhase];
+          const replayProgress = Math.min(1, phaseElapsed / phaseDur);
+          const replayTime = replayProgress * finalePhaseDur[0];
+          applyReplayAt(replayTime);
+
+          // 멀티앵글 리플레이: player는 항상 책상(정면) 향함 (rotation.y = π)
+          if (playerChar) {
+            playerChar.visible = true;
+            playerChar.rotation.y = Math.PI;  // 책상 향함 (등이 +Z)
+            playerChar.rotation.x = 0.15;     // 분노로 살짝 앞 기울임
+            // 팔 든 자세 (책상 뒤엎은 직후)
+            if (playerChar.userData.armL) playerChar.userData.armL.rotation.x = -0.9;
+            if (playerChar.userData.armR) playerChar.userData.armR.rotation.x = -0.9;
+          }
+
+          if (finalePhase === 1) camera.position.set(0, 1.6, 2.4);
+          else if (finalePhase === 2) camera.position.set(3.5, 1.8, -0.8);
+          else if (finalePhase === 3) camera.position.set(-3.5, 1.8, -0.8);
+
+          // 리플레이 중에도 부딪히는 사운드 + 파티클 재생
+          if (!gameObjects._replaySfx) gameObjects._replaySfx = {};
+          const sfxKey = 'p' + finalePhase;
+          if (!gameObjects._replaySfx[sfxKey]) gameObjects._replaySfx[sfxKey] = new Set();
+          gameObjects.items.forEach((obj, idx) => {
+            if (obj.fallTime !== undefined && replayTime >= obj.fallTime && !gameObjects._replaySfx[sfxKey].has(idx)) {
+              gameObjects._replaySfx[sfxKey].add(idx);
+              playTone(200 + Math.random() * 500, 0.07, 'square', 0.06);
+              if (obj.mesh.scale.x > 0) {
+                spawnParticles(obj.mesh.position.clone(), obj.mesh.userData.color, 3);
+              }
+            }
+          });
+
+          if (phaseElapsed >= phaseDur) {
+            finalePhase++;
+            finalePhaseStart = Date.now();
+            // 임팩트 스타일 전환 사운드 (스와이프했을 때처럼)
+            playNoise(0.25, 0.2, 500);
+            playTone(80, 0.25, 'sawtooth', 0.12);
+          }
+        }
+        // ===== Phase 4: 시간 정지 + 카메라 270도 회전 (정면 → 우 → 뒷 → 좌) =====
+        else if (finalePhase === 4) {
+          const phaseDur = finalePhaseDur[4];
+          // 시간 정지: 가장 다이나믹한 순간(0.85초)에 모든 물건 고정
+          applyReplayAt(FREEZE_REPLAY_TIME);
+          // player도 시간 정지 — 책상 향한 자세로 정지 (카메라가 player 주위를 회전)
+          if (playerChar) {
+            playerChar.visible = true;
+            playerChar.rotation.y = Math.PI;  // 책상 향함
+            playerChar.rotation.x = 0.15;
+            if (playerChar.userData.armL) playerChar.userData.armL.rotation.x = -0.9;
+            if (playerChar.userData.armR) playerChar.userData.armR.rotation.x = -0.9;
+          }
+
+          const camT = Math.min(1, phaseElapsed / phaseDur);
+          const easedT = camT * camT * (3 - 2 * camT);
+          const angle = easedT * (Math.PI * 1.5);
+          const radius = 3.5;
+          camera.position.set(
+            Math.sin(angle) * radius,
+            1.7,
+            -1 + Math.cos(angle) * radius
+          );
+          camera.fov = defaultFov;
+          camera.updateProjectionMatrix();
+
+          if (phaseElapsed >= phaseDur) {
+            finalePhase = 5;
+            finalePhaseStart = Date.now();
+            playNoise(0.4, 0.2, 300);
+            playTone(120, 0.6, 'sine', 0.1);
+          }
+        }
+        // ===== Phase 5: 캐릭터 얼굴 클로즈업 (해탈한 표정) =====
+        else if (finalePhase === 5) {
+          const phaseDur = finalePhaseDur[5];
+          // 모든 물건은 정지 상태 유지
+          applyReplayAt(FREEZE_REPLAY_TIME);
+          if (playerChar) playerChar.visible = false;  // 얼굴 클로즈업 시 본체는 숨김
+
+          if (playerFace) {
+            playerFace.visible = true;
+            // 얼굴 살짝 위로 떠오르는 효과
+            const t = phaseElapsed;
+            playerFace.position.y = 1.4 + Math.sin(t * 1.5) * 0.03;
+          }
+
+          // 카메라가 얼굴 정면, 줌 인
+          camera.position.set(0, 1.4, 2.6);
+          camera.fov = 38;  // 클로즈업
+          camera.updateProjectionMatrix();
+
+          // 잔잔한 차임 사운드 (한 번만)
+          if (!GameState._faceSoundPlayed) {
+            GameState._faceSoundPlayed = true;
+            playTone(660, 0.4, 'sine', 0.07);
+            setTimeout(() => playTone(880, 0.5, 'sine', 0.06), 200);
+            setTimeout(() => playTone(1100, 0.6, 'sine', 0.05), 450);
+          }
+
+          if (phaseElapsed >= phaseDur) {
+            if (playerFace) playerFace.visible = false;
+            camera.fov = defaultFov;
+            camera.updateProjectionMatrix();
+            finalePhase = 6;
+            finalePhaseStart = Date.now();
+            // 정지 풀리는 사운드 (스와이프와 같은 임팩트)
+            playNoise(0.4, 0.3, 500);
+            playTone(80, 0.4, 'sawtooth', 0.15);
+          }
+        }
+        // ===== Phase 6: 정면, 정지 풀려 와르르 + 점수 팝업 =====
+        else if (finalePhase === 6) {
+          const phaseDur = finalePhaseDur[6];
+          // FREEZE 시점 → phase 0 끝까지 진행
+          const progress = Math.min(1, phaseElapsed / phaseDur);
+          const replayTime = FREEZE_REPLAY_TIME + (finalePhaseDur[0] - FREEZE_REPLAY_TIME) * progress;
+          applyReplayAt(replayTime);
+
+          // 정면 와르르: 카메라 원래 위치 + player 등장 (홀드 자세)
+          camera.position.set(0, 1.6, 2.4);
+          if (playerChar) {
+            playerChar.visible = true;
+            playerChar.rotation.x = 0.18;  // 책상쪽으로 약간 기울인 자세
+            if (playerChar.userData.armL) playerChar.userData.armL.rotation.x = -0.3;
+            if (playerChar.userData.armR) playerChar.userData.armR.rotation.x = -0.3;
+          }
+
+          // 부딪힐 때마다 점수 팝업 (원화)
+          gameObjects.items.forEach(obj => {
+            if (obj.fallTime !== undefined && obj.itemScore > 0 && replayTime >= obj.fallTime && !obj._scorePopupShown) {
+              obj._scorePopupShown = true;
+              if (obj.combo >= 2) {
+                showCombo(obj.combo, obj.multiplier);
+              } else {
+                hideCombo();
+              }
+              const screenPos = new THREE.Vector3();
+              screenPos.copy(obj.mesh.position);
+              screenPos.project(camera);
+              const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+              const y = Math.max(50, Math.min(window.innerHeight - 100, (screenPos.y * -0.5 + 0.5) * window.innerHeight));
+              const el = document.createElement('div');
+              el.className = 'score-popup';
+              el.style.left = x + 'px';
+              el.style.top = y + 'px';
+              el.innerHTML = obj.combo >= 2
+                ? '+₩' + obj.itemScore.toLocaleString() + '<span class="mult">×' + obj.multiplier.toFixed(2) + '</span>'
+                : '+₩' + obj.itemScore.toLocaleString();
+              document.getElementById('ui-container').appendChild(el);
+              setTimeout(() => el.remove(), 2000);
+              playTone(200 + Math.random() * 500, 0.07, 'square', 0.06);
+              spawnParticles(new THREE.Vector3(obj.mesh.position.x, Math.max(0.3, obj.mesh.position.y), obj.mesh.position.z), obj.mesh.userData.color, 4);
+            }
+          });
+
+          if (phaseElapsed >= phaseDur) {
+            GameState.score -= (GameState.npcDamageTotal || 0);
+            GameState.score = Math.max(0, Math.floor(GameState.score));
+            GameState.scene = 'result';
+            createResultUI();
+          }
+        }
+      }
+
+      // phase별 카메라 lookAt (원래 분기)
+      if (GameState.scene === 'finale' && finalePhase === 5 && playerFace) {
+        camera.lookAt(playerFace.position);
+      } else if (GameState.scene === 'finale' && finalePhase >= 1) {
+        camera.lookAt(new THREE.Vector3(0, 0.7, -1));
+      } else {
+        camera.lookAt(new THREE.Vector3(0, 1.5, -1));
+      }
+      renderer.render(scene, camera);
+    }
+
+    window.onresize = () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    };
+
+    createMenuUI();
+    animate();
+    });
+  </script>
+</body>
+</html>
